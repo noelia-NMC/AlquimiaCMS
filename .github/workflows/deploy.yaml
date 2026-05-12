@@ -126,7 +126,7 @@ jobs:
               -u "${{ vars.DOCKER_REGISTRY_USER }}" \
               --password-stdin
             
-            cd "telioinfra-environments"
+            cd "alquimia-environments"
 
             git pull
 
