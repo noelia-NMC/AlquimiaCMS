@@ -27,7 +27,6 @@ jobs:
     outputs:
       environment: ${{ steps.meta.outputs.environment }}
       image_tag: ${{ steps.meta.outputs.image_tag }}
-      image_sha: ${{ steps.meta.outputs.image_sha }}
 
     steps:
       - name: Checkout repository
@@ -131,9 +130,10 @@ jobs:
 
             git pull
 
-            cd ${{ needs.build-and-push.outputs.environment }}/alquimia-cms" 
+            cd "${{ needs.build-and-push.outputs.environment }}/alquimia-cms" 
 
             echo "Pulling latest image..."
+
             docker compose pull
 
             echo "Deploying containers..."
