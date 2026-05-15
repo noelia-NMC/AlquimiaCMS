@@ -11,7 +11,12 @@ import { LoginPage } from "../../features/auth/pages/LoginPage"
 
 import { DashboardPage } from "../../features/dashboard/pages/DashboardPage"
 
-import { ProductsPage } from "../../features/products/pages/ProductsPage"
+import {
+    ProductsPage,
+    WebsiteProductCoffeesPage,
+    WebsiteProductGeneralPage,
+    WebsiteProductsPage,
+} from "../../features/products/pages/ProductsPage"
 import { CreateProductPage } from "../../features/products/pages/CreateProductPage"
 import { EditProductPage } from "../../features/products/pages/EditProductPage"
 
@@ -26,8 +31,29 @@ import { CreateWebsitePage } from "../../features/pages-content/pages/CreateWebs
 import { EditWebsitePage } from "../../features/pages-content/pages/EditWebsitePage"
 import { PageBuilderPage } from "../../features/pages-content/pages/PageBuilderPage"
 
+import { WebsiteInformationPage } from "../../features/pages-content/pages/WebsiteInformationPage"
+import { WebsiteBaristasPage } from "../../features/pages-content/pages/WebsiteBaristasPage"
+import { WebsiteExperiencesPage } from "../../features/pages-content/pages/WebsiteExperiencesPage"
+import { WebsiteMilestonesPage } from "../../features/pages-content/pages/WebsiteMilestonesPage"
+import { WebsitePressPage } from "../../features/pages-content/pages/WebsitePressPage"
+import { WebsiteContactPage } from "../../features/pages-content/pages/WebsiteContactPage"
+import { WebsiteGalleryPage } from "../../features/pages-content/pages/WebsiteGalleryPage"
+import { WebsiteProducersPage } from "../../features/pages-content/pages/WebsiteProducersPage"
+import { WebsiteSubscriptionPage } from "../../features/pages-content/pages/WebsiteSubscriptionPage"
+import { WebsiteCoursesPage } from "../../features/pages-content/pages/WebsiteCoursesPage"
+
+import {
+    AppCompaniesPage,
+    AppCustomersPage,
+    AppDashboardPage,
+    AppLoyaltyPage,
+    AppNotificationsPage,
+    AppOrdersPage,
+} from "../../features/app-content/pages/AppContentPages"
+
 import { SettingsPage } from "../../features/settings/pages/SettingsPage"
 import { UsersPage } from "../../features/users/pages/UsersPage"
+import { TheAlchemistPage } from "../../features/the-alchemist/pages/TheAlchemistPage"
 
 const router = createBrowserRouter([
     {
@@ -66,6 +92,86 @@ const router = createBrowserRouter([
             {
                 path: "dashboard",
                 element: <DashboardPage />,
+            },
+            {
+                path: "website/information",
+                element: <WebsiteInformationPage />,
+            },
+            {
+                path: "website/information/baristas",
+                element: <WebsiteBaristasPage />,
+            },
+            {
+                path: "website/information/experiences",
+                element: <WebsiteExperiencesPage />,
+            },
+            {
+                path: "website/information/milestones",
+                element: <WebsiteMilestonesPage />,
+            },
+            {
+                path: "website/information/press",
+                element: <WebsitePressPage />,
+            },
+            {
+                path: "website/information/contact",
+                element: <WebsiteContactPage />,
+            },
+            {
+                path: "website/information/gallery",
+                element: <WebsiteGalleryPage />,
+            },
+            {
+                path: "website/products",
+                element: <WebsiteProductsPage />,
+            },
+            {
+                path: "website/products/coffees",
+                element: <WebsiteProductCoffeesPage />,
+            },
+            {
+                path: "website/products/general",
+                element: <WebsiteProductGeneralPage />,
+            },
+            {
+                path: "website/producers",
+                element: <WebsiteProducersPage />,
+            },
+            {
+                path: "website/subscription",
+                element: <WebsiteSubscriptionPage />,
+            },
+            {
+                path: "website/courses",
+                element: <WebsiteCoursesPage />,
+            },
+            {
+                path: "app/dashboard",
+                element: <AppDashboardPage />,
+            },
+            {
+                path: "app/orders",
+                element: <AppOrdersPage />,
+            },
+            {
+                path: "app/loyalty",
+                element: <AppLoyaltyPage />,
+            },
+            {
+                path: "app/customers",
+                element: <AppCustomersPage />,
+            },
+            {
+                path: "app/companies",
+                element: <AppCompaniesPage />,
+            },
+            {
+                path: "app/notifications",
+                element: <AppNotificationsPage />,
+            },
+            {
+                path: "the-alchemist",
+                element: <TheAlchemistPage />,
             },
             {
                 path: "products",

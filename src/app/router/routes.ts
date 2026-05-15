@@ -1,29 +1,32 @@
 export const APP_ROUTES = {
     login: "/login",
+    accessDenied: "/access-denied",
+
     dashboard: "/dashboard",
 
-    products: "/products",
-    createProduct: "/products/create",
-    editProduct: "/products/:id/edit",
+    websiteInformation: "/website/information",
+    websiteBaristas: "/website/information/baristas",
+    websiteExperiences: "/website/information/experiences",
+    websiteMilestones: "/website/information/milestones",
+    websitePress: "/website/information/press",
+    websiteContact: "/website/information/contact",
+    websiteGallery: "/website/information/gallery",
 
-    categories: "/categories",
-    createCategory: "/categories/create",
-    editCategory: "/categories/:id/edit",
+    websiteProducts: "/website/products",
+    websiteProductCoffees: "/website/products/coffees",
+    websiteProductGeneral: "/website/products/general",
 
-    mediaLibrary: "/media-library",
+    websiteProducers: "/website/producers",
+    websiteSubscription: "/website/subscription",
+    websiteCourses: "/website/courses",
 
-    websitePages: "/website-pages",
-    createWebsitePage: "/website-pages/create",
-    editWebsitePage: "/website-pages/:id/edit",
-    pageBuilder: "/website-pages/:id/builder",
+    appDashboard: "/app/dashboard",
+    appOrders: "/app/orders",
+    appLoyalty: "/app/loyalty",
+    appCustomers: "/app/customers",
+    appCompanies: "/app/companies",
+    appNotifications: "/app/notifications",
 
     users: "/users",
-    settings: "/settings",
-    accessDenied: "/access-denied",
+    theAlchemist: "/the-alchemist",
 } as const
-
-export function buildRoute(path: string, params: Record<string, string | number>) {
-    return Object.entries(params).reduce((currentPath, [key, value]) => {
-        return currentPath.replace(`:${key}`, String(value))
-    }, path)
-}

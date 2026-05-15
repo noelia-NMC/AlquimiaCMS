@@ -3,16 +3,17 @@
 @theme {
     --color-alquimia-black: #282827;
     --color-alquimia-gold: #CEC198;
-    --color-alquimia-cream: #F3EDE2;
+    --color-alquimia-cream: #D9D9D9;
     --color-alquimia-white: #FFFFFF;
     --color-alquimia-soft: #F8F5EF;
-    --color-alquimia-border: #E7E0D2;
+    --color-alquimia-border: #D9D9D9;
     --color-alquimia-muted: #8D8578;
-    --color-alquimia-danger: #B42318;
-    --color-alquimia-success: #2F6B4F;
+    --color-alquimia-danger: #BF6A02;
+    --color-alquimia-success: #009951;
+    --color-alquimia-red: #EC221F;
+    
 
     --font-alquimia-sans: Inter, ui-sans-serif, system-ui, sans-serif;
-    --font-alquimia-mono: "Roboto Mono", ui-monospace, monospace;
 }
 
 * {
@@ -22,6 +23,7 @@
 html {
     min-height: 100%;
     background: #F8F5EF;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -36,19 +38,21 @@ button,
 input,
 textarea,
 select {
-    font: inherit;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
 input {
     caret-color: #282827;
 }
 
-input::selection {
+input::selection,
+textarea::selection {
     background: rgba(206, 193, 152, 0.45);
     color: #282827;
 }
 
-input::-moz-selection {
+input::-moz-selection,
+textarea::-moz-selection {
     background: rgba(206, 193, 152, 0.45);
     color: #282827;
 }

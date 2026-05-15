@@ -4,9 +4,12 @@ import alquimiaLogoGold from "../../assets/logos/alquimia-logo-gold.svg"
 import alquimiaLogoBlack from "../../assets/logos/alquimia-logo-black.svg"
 import alquimiaSymbolGold from "../../assets/logos/alquimia-symbol-gold.svg"
 import alquimiaSymbolBlack from "../../assets/logos/alquimia-symbol-black.svg"
+import alquimiaTextoBlack from "../../assets/logos/alquimia-logotext-black.svg"
+import alquimiaTextoWhite from "../../assets/logos/alquimia-logotext-white.svg"
 
-type BrandLogoVariant = "full" | "symbol"
-type BrandLogoTone = "gold" | "black"
+
+type BrandLogoVariant = "full" | "symbol" | "logotext"
+type BrandLogoTone = "gold" | "black" 
 
 interface BrandLogoProps {
     variant?: BrandLogoVariant
@@ -19,11 +22,16 @@ const logoByVariantAndTone: Record<BrandLogoVariant, Record<BrandLogoTone, strin
     full: {
         gold: alquimiaLogoGold,
         black: alquimiaLogoBlack,
+
     },
     symbol: {
         gold: alquimiaSymbolGold,
         black: alquimiaSymbolBlack,
     },
+    logotext: {
+        gold: alquimiaTextoWhite,
+        black: alquimiaTextoBlack,
+    }
 }
 
 export function BrandLogo({

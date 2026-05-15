@@ -1,11 +1,10 @@
-
+import { FeaturePlaceholderPage } from "../../../components/common/FeaturePlaceholderPage"
 
 export function WebsitePagesPage() {
     return (
-        <div>
-            <p className="col-span-full text-sm font-medium uppercase tracking-[0.32em] text-alquimia-muted">
-                    Content Website Pages
-                </p>
-        </div>
+        <FeaturePlaceholderPage
+            title="Páginas web"
+            description="Gestiona las páginas principales del sitio web de Alquimia."
+        />
     )
 }

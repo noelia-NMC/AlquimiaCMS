@@ -1,19 +1,22 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react"
+import { authService } from "../services/authService"
 import type { AuthUser, LoginCredentials } from "../types/auth.types"
 
-const AUTH_STORAGE_KEY = "alquimia_cms_user"
+const AUTH_SESSION_STORAGE_KEY = "alquimia_cms_session"
+const AUTH_LOCAL_STORAGE_KEY = "alquimia_cms_session_remembered"
 
 interface AuthContextValue {
     user: AuthUser | null
+    token: string | null
     isAuthenticated: boolean
-    login: (credentials: LoginCredentials) => Promise<void>
+    login: (credentials: LoginCredentials) => Promise<AuthUser>
     logout: () => void
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-function getStoredUser() {
-    const storedUser = window.sessionStorage.getItem(AUTH_STORAGE_KEY)
+function readStoredUser(storage: Storage, key: string) {
+    const storedUser = storage.getItem(key)
 
     if (!storedUser) {
         return null
@@ -22,9 +25,37 @@ function getStoredUser() {
     try {
         return JSON.parse(storedUser) as AuthUser
     } catch {
-        window.sessionStorage.removeItem(AUTH_STORAGE_KEY)
+        storage.removeItem(key)
         return null
     }
+}
+
+function getStoredUser() {
+    const sessionUser = readStoredUser(window.sessionStorage, AUTH_SESSION_STORAGE_KEY)
+
+    if (sessionUser) {
+        return sessionUser
+    }
+
+    return readStoredUser(window.localStorage, AUTH_LOCAL_STORAGE_KEY)
+}
+
+function persistUser(user: AuthUser, rememberMe?: boolean) {
+    const serializedUser = JSON.stringify(user)
+
+    if (rememberMe) {
+        window.localStorage.setItem(AUTH_LOCAL_STORAGE_KEY, serializedUser)
+        window.sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
+        return
+    }
+
+    window.sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, serializedUser)
+    window.localStorage.removeItem(AUTH_LOCAL_STORAGE_KEY)
+}
+
+function clearStoredUser() {
+    window.sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
+    window.localStorage.removeItem(AUTH_LOCAL_STORAGE_KEY)
 }
 
 interface AuthProviderProps {
@@ -34,37 +65,38 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
     const [user, setUser] = useState<AuthUser | null>(() => getStoredUser())
 
-    async function login(credentials: LoginCredentials) {
+    const login = useCallback(async (credentials: LoginCredentials) => {
         const cleanEmail = credentials.email.trim()
 
         if (!cleanEmail || !credentials.password.trim()) {
-            throw new Error("Enter your email and password.")
+            throw new Error("Ingresa tu correo electrónico y contraseña.")
         }
 
-        const authenticatedUser: AuthUser = {
-            id: "1",
-            fullName: "Alquimia Admin",
+        const authenticatedUser = await authService.login({
+            ...credentials,
             email: cleanEmail,
-            role: "admin",
-        }
+        })
 
-        window.sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authenticatedUser))
+        persistUser(authenticatedUser, credentials.rememberMe)
         setUser(authenticatedUser)
-    }
 
-    function logout() {
-        window.sessionStorage.removeItem(AUTH_STORAGE_KEY)
+        return authenticatedUser
+    }, [])
+
+    const logout = useCallback(() => {
+        clearStoredUser()
         setUser(null)
-    }
+    }, [])
 
     const value = useMemo<AuthContextValue>(() => {
         return {
             user,
-            isAuthenticated: Boolean(user),
+            token: user?.token ?? null,
+            isAuthenticated: Boolean(user?.token),
             login,
             logout,
         }
-    }, [user])
+    }, [user, login, logout])
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

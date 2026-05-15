@@ -1,20 +1,30 @@
 import {
-    Coffee,
-    FileText,
-    Images,
+    Bell,
+    BookOpen,
+    Building2,
+    DollarSign,
+    Gauge,
+    Gift,
+    Info,
     LayoutDashboard,
-    //Package,
-    Settings,
-    Tags,
+    LogOut,
+    Package,
+    ShoppingCart,
+    Star,
     Users,
-    type LucideIcon,
 } from "lucide-react"
 import { APP_ROUTES } from "../app/router/routes"
 
-export interface NavigationItem {
+export interface NavigationChildItem {
     label: string
     to: string
-    icon: LucideIcon
+}
+
+export interface NavigationItem {
+    label: string
+    to?: string
+    icon: typeof LayoutDashboard
+    children?: NavigationChildItem[]
 }
 
 export interface NavigationSection {
@@ -24,52 +34,127 @@ export interface NavigationSection {
 
 export const navigationSections: NavigationSection[] = [
     {
-        title: "Overview",
+        title: "Página web",
         items: [
             {
                 label: "Dashboard",
                 to: APP_ROUTES.dashboard,
                 icon: LayoutDashboard,
             },
+            {
+                label: "Información general",
+                to: APP_ROUTES.websiteInformation,
+                icon: Info,
+                children: [
+                    {
+                        label: "Baristas",
+                        to: APP_ROUTES.websiteBaristas,
+                    },
+                    {
+                        label: "Experiencias",
+                        to: APP_ROUTES.websiteExperiences,
+                    },
+                    {
+                        label: "Hitos",
+                        to: APP_ROUTES.websiteMilestones,
+                    },
+                    {
+                        label: "Prensa",
+                        to: APP_ROUTES.websitePress,
+                    },
+                    {
+                        label: "Contacto",
+                        to: APP_ROUTES.websiteContact,
+                    },
+                    {
+                        label: "Galería",
+                        to: APP_ROUTES.websiteGallery,
+                    },
+                ],
+            },
+            {
+                label: "Productos",
+                to: APP_ROUTES.websiteProducts,
+                icon: Package,
+                children: [
+                    {
+                        label: "Cafés",
+                        to: APP_ROUTES.websiteProductCoffees,
+                    },
+                    {
+                        label: "General",
+                        to: APP_ROUTES.websiteProductGeneral,
+                    },
+                ],
+            },
+            {
+                label: "Productores",
+                to: APP_ROUTES.websiteProducers,
+                icon: Users,
+            },
+            {
+                label: "Suscripción",
+                to: APP_ROUTES.websiteSubscription,
+                icon: DollarSign,
+            },
+            {
+                label: "Cursos",
+                to: APP_ROUTES.websiteCourses,
+                icon: BookOpen,
+            },
         ],
     },
     {
-        title: "Content",
+        title: "App",
         items: [
             {
-                label: "Website Pages",
-                to: APP_ROUTES.websitePages,
-                icon: FileText,
+                label: "Dashboard",
+                to: APP_ROUTES.appDashboard,
+                icon: Gauge,
             },
             {
-                label: "Products",
-                to: APP_ROUTES.products,
-                icon: Coffee,
+                label: "Pedidos",
+                to: APP_ROUTES.appOrders,
+                icon: ShoppingCart,
             },
             {
-                label: "Categories",
-                to: APP_ROUTES.categories,
-                icon: Tags,
+                label: "Loyalty",
+                to: APP_ROUTES.appLoyalty,
+                icon: Star,
             },
             {
-                label: "Media Library",
-                to: APP_ROUTES.mediaLibrary,
-                icon: Images,
+                label: "Clientes",
+                to: APP_ROUTES.appCustomers,
+                icon: Users,
+            },
+            {
+                label: "Empresas",
+                to: APP_ROUTES.appCompanies,
+                icon: Building2,
+            },
+            {
+                label: "Notificaciones",
+                to: APP_ROUTES.appNotifications,
+                icon: Bell,
             },
         ],
     },
     {
-        title: "Administration",
+        title: "General",
         items: [
             {
-                label: "Users",
+                label: "Usuarios",
                 to: APP_ROUTES.users,
                 icon: Users,
             },
             {
-                label: "Settings",
-                to: APP_ROUTES.settings,
-                icon: Settings,
+                label: "The Alchemist",
+                to: APP_ROUTES.theAlchemist,
+                icon: Gift,
+            },
+            {
+                label: "Cerrar sesión",
+                icon: LogOut,
             },
         ],
     },

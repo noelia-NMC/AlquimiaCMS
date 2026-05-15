@@ -1,18 +1,23 @@
-import { LogOut } from "lucide-react"
-import { NavLink, useNavigate } from "react-router"
+import { ChevronRight } from "lucide-react"
+import { NavLink, useLocation, useNavigate } from "react-router"
 import { APP_ROUTES } from "../../app/router/routes"
-import { BrandLogo } from "../common/BrandLogo"
 import { navigationSections } from "../../config/navigation"
 import { useAuth } from "../../features/auth/context/AuthContext"
 import { cn } from "../../lib/utils"
+import { BrandLogo } from "../common/BrandLogo"
 
 interface CmsSidebarProps {
     isOpen: boolean
     onClose: () => void
 }
 
+function isParentActive(pathname: string, paths: string[]) {
+    return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+}
+
 export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
     const navigate = useNavigate()
+    const location = useLocation()
     const { logout } = useAuth()
 
     function handleLogout() {
@@ -24,52 +29,108 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
     return (
         <aside
             className={cn(
-                "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-alquimia-gold/20 bg-alquimia-black px-5 py-5 text-white transition-transform duration-300 lg:translate-x-0",
+                "fixed inset-y-0 left-0 z-50 flex w-56.5 flex-col border-r border-alquimia-border bg-alquimia-white px-4 py-5 text-alquimia-black shadow-xl transition-transform duration-300 lg:translate-x-0",
                 isOpen ? "translate-x-0" : "-translate-x-full",
             )}
         >
-            <div className="flex items-center gap-4 border-b border-white/10 pb-5">
-                <div className="flex h-14 w-14 items-center justify-center border border-alquimia-gold/40 bg-white/4 p-2">
-                    <BrandLogo variant="symbol" tone="gold" className="w-full" />
-                </div>
-
-                <div>
-                    <p className="text-sm font-semibold uppercase tracking-[0.32em] text-white">
-                        Alquimia
-                    </p>
-                    <p className="mt-1 text-[10px] uppercase tracking-[0.22em] text-alquimia-gold">
-                        CMS Panel
-                    </p>
-                </div>
+            <div className="flex justify-center pb-7 pt-1">
+                <BrandLogo variant="logotext" tone="black" className="w-29" />
             </div>
 
-            <nav className="mt-7 flex flex-1 flex-col gap-7">
+            <nav className="flex flex-1 flex-col gap-5 overflow-visible">
                 {navigationSections.map((section) => (
                     <div key={section.title}>
-                        <p className="px-3 text-[11px] font-medium uppercase tracking-[0.24em] text-white/40">
+                        <p className="px-2 text-[11px] font-medium text-alquimia-muted">
                             {section.title}
                         </p>
 
-                        <div className="mt-3 space-y-1">
+                        <div className="mt-2 space-y-1">
                             {section.items.map((item) => {
                                 const Icon = item.icon
+                                const hasChildren = Boolean(item.children?.length)
+                                const childPaths = item.children?.map((child) => child.to) ?? []
+                                const activeByChildren = isParentActive(location.pathname, childPaths)
+                                const isLogout = item.label === "Cerrar sesión"
+
+                                if (isLogout) {
+                                    return (
+                                        <button
+                                            key={item.label}
+                                            type="button"
+                                            onClick={handleLogout}
+                                            className="flex h-9 w-full items-center gap-3 rounded-md px-2 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
+                                        >
+                                            <Icon size={16} strokeWidth={1.8} />
+                                            <span className="truncate">{item.label}</span>
+                                        </button>
+                                    )
+                                }
+
+                                if (hasChildren) {
+                                    return (
+                                        <div key={item.label} className="group relative">
+                                            <NavLink
+                                                to={item.to ?? item.children?.[0]?.to ?? APP_ROUTES.dashboard}
+                                                onClick={onClose}
+                                                className={({ isActive }) =>
+                                                    cn(
+                                                        "flex h-9 w-full items-center justify-between rounded-md px-2 text-[13px] font-medium transition",
+                                                        isActive || activeByChildren
+                                                            ? "bg-alquimia-black text-alquimia-white"
+                                                            : "text-alquimia-black hover:bg-alquimia-cream",
+                                                    )
+                                                }
+                                            >
+                                                <span className="flex min-w-0 items-center gap-3">
+                                                    <Icon size={16} strokeWidth={1.8} />
+                                                    <span className="truncate">{item.label}</span>
+                                                </span>
+
+                                                <ChevronRight size={14} strokeWidth={1.8} />
+                                            </NavLink>
+
+                                            <div className="invisible absolute left-[calc(100%+16px)] top-0 z-50 min-w-54.5 -translate-x-1 border border-alquimia-border bg-alquimia-white py-2 opacity-0 shadow-xl transition-all duration-200 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100">
+                                                <div className="absolute -left-4 top-0 h-full w-4" />
+
+                                                {item.children?.map((child) => (
+                                                    <NavLink
+                                                        key={child.to}
+                                                        to={child.to}
+                                                        onClick={onClose}
+                                                        className={({ isActive }) =>
+                                                            cn(
+                                                                "flex h-9 items-center gap-3 px-4 text-[13px] font-medium transition",
+                                                                isActive
+                                                                    ? "bg-alquimia-cream text-alquimia-black"
+                                                                    : "text-alquimia-black hover:bg-alquimia-cream",
+                                                            )
+                                                        }
+                                                    >
+                                                        <span className="text-[15px] leading-none">↳</span>
+                                                        <span>{child.label}</span>
+                                                    </NavLink>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )
+                                }
 
                                 return (
                                     <NavLink
                                         key={item.to}
-                                        to={item.to}
+                                        to={item.to ?? APP_ROUTES.dashboard}
                                         onClick={onClose}
                                         className={({ isActive }) =>
                                             cn(
-                                                "flex items-center gap-3 px-3 py-3 text-sm font-medium transition",
+                                                "flex h-9 w-full items-center gap-3 rounded-md px-2 text-[13px] font-medium transition",
                                                 isActive
-                                                    ? "bg-alquimia-gold text-alquimia-black"
-                                                    : "text-white/70 hover:bg-white/10 hover:text-white",
+                                                    ? "bg-alquimia-black text-alquimia-white"
+                                                    : "text-alquimia-black hover:bg-alquimia-cream",
                                             )
                                         }
                                     >
-                                        <Icon size={18} />
-                                        <span>{item.label}</span>
+                                        <Icon size={16} strokeWidth={1.8} />
+                                        <span className="truncate">{item.label}</span>
                                     </NavLink>
                                 )
                             })}
@@ -77,19 +138,6 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                     </div>
                 ))}
             </nav>
-
-            <div className="space-y-4 border-t border-white/10 pt-5">
-                
-
-                <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex h-12 w-full items-center justify-center gap-3 border border-white/10 bg-white/4 px-4 text-sm font-semibold text-white/75 transition hover:border-alquimia-gold/50 hover:bg-alquimia-gold hover:text-alquimia-black"
-                >
-                    <LogOut size={18} />
-                    Logout
-                </button>
-            </div>
         </aside>
     )
 }
