@@ -11,12 +11,10 @@ import { LoginPage } from "../../features/auth/pages/LoginPage"
 
 import { DashboardPage } from "../../features/dashboard/pages/DashboardPage"
 
-import {
-    ProductsPage,
-    WebsiteProductCoffeesPage,
-    WebsiteProductGeneralPage,
-    WebsiteProductsPage,
-} from "../../features/products/pages/ProductsPage"
+import { ProductsPage } from "../../features/products/pages/ProductsPage"
+import { WebsiteProductsPage } from "../../features/products/pages/WebsiteProductsPage"
+import { WebsiteProductCoffeesPage } from "../../features/products/pages/WebsiteProductCoffeesPage"
+import { WebsiteProductGeneralPage } from "../../features/products/pages/WebsiteProductGeneralPage"
 import { CreateProductPage } from "../../features/products/pages/CreateProductPage"
 import { EditProductPage } from "../../features/products/pages/EditProductPage"
 
@@ -26,10 +24,11 @@ import { EditCategoryPage } from "../../features/categories/pages/EditCategoryPa
 
 import { MediaLibraryPage } from "../../features/media-library/pages/MediaLibraryPage"
 
-import { WebsitePagesPage } from "../../features/pages-content/pages/WebsitePagesPage"
-import { CreateWebsitePage } from "../../features/pages-content/pages/CreateWebsitePage"
-import { EditWebsitePage } from "../../features/pages-content/pages/EditWebsitePage"
-import { PageBuilderPage } from "../../features/pages-content/pages/PageBuilderPage"
+import { PagesPage } from "../../features/pages/pages/PagesPage"
+import { CreatePagePage } from "../../features/pages/pages/CreatePagePage"
+import { EditPagePage } from "../../features/pages/pages/EditPagePage"
+import { PageBuilderPage } from "../../features/pages/pages/PageBuilderPage"
+import { SectionContentPage } from "../../features/pages/pages/SectionContentPage"
 
 import { WebsiteInformationPage } from "../../features/pages-content/pages/WebsiteInformationPage"
 import { WebsiteBaristasPage } from "../../features/pages-content/pages/WebsiteBaristasPage"
@@ -146,6 +145,26 @@ const router = createBrowserRouter([
                 element: <WebsiteCoursesPage />,
             },
             {
+                path: "pages",
+                element: <PagesPage />,
+            },
+            {
+                path: "pages/create",
+                element: <CreatePagePage />,
+            },
+            {
+                path: "pages/:id/edit",
+                element: <EditPagePage />,
+            },
+            {
+                path: "pages/:id/builder",
+                element: <PageBuilderPage />,
+            },
+            {
+                path: "pages/:pageId/sections/:sectionId/content",
+                element: <SectionContentPage />,
+            },
+            {
                 path: "app/dashboard",
                 element: <AppDashboardPage />,
             },
@@ -203,15 +222,15 @@ const router = createBrowserRouter([
             },
             {
                 path: "website-pages",
-                element: <WebsitePagesPage />,
+                element: <PagesPage />,
             },
             {
                 path: "website-pages/create",
-                element: <CreateWebsitePage />,
+                element: <CreatePagePage />,
             },
             {
                 path: "website-pages/:id/edit",
-                element: <EditWebsitePage />,
+                element: <EditPagePage />,
             },
             {
                 path: "website-pages/:id/builder",

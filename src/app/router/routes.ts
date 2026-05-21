@@ -20,6 +20,12 @@ export const APP_ROUTES = {
     websiteSubscription: "/website/subscription",
     websiteCourses: "/website/courses",
 
+    pages: "/pages",
+    pagesCreate: "/pages/create",
+    pagesEdit: "/pages/:id/edit",
+    pagesBuilder: "/pages/:id/builder",
+    pagesSectionContent: "/pages/:pageId/sections/:sectionId/content",
+
     appDashboard: "/app/dashboard",
     appOrders: "/app/orders",
     appLoyalty: "/app/loyalty",

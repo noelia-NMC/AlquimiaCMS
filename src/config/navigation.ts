@@ -3,6 +3,7 @@ import {
     BookOpen,
     Building2,
     DollarSign,
+    FileText,
     Gauge,
     Gift,
     Info,
@@ -40,6 +41,11 @@ export const navigationSections: NavigationSection[] = [
                 label: "Dashboard",
                 to: APP_ROUTES.dashboard,
                 icon: LayoutDashboard,
+            },
+            {
+                label: "Pages",
+                to: APP_ROUTES.pages,
+                icon: FileText,
             },
             {
                 label: "Información general",
