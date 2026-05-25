@@ -43,7 +43,7 @@ export const navigationSections: NavigationSection[] = [
                 icon: LayoutDashboard,
             },
             {
-                label: "Pages",
+                label: "Páginas",
                 to: APP_ROUTES.pages,
                 icon: FileText,
             },

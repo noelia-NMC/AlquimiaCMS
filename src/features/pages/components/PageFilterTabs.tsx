@@ -10,7 +10,7 @@ function getFilterButtonClass(isActive: boolean) {
         return "bg-alquimia-black text-alquimia-white shadow-sm"
     }
 
-    return "text-alquimia-black hover:bg-alquimia-soft"
+    return "text-alquimia-black hover:bg-alquimia-cream/25"
 }
 
 export function PageFilterTabs({ value, onChange }: PageFilterTabsProps) {

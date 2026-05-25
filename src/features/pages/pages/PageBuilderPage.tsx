@@ -1,75 +1,84 @@
-import { ArrowLeft, ChevronDown, Layers, Pencil, Plus, Search } from "lucide-react"
-import { useMemo, useState } from "react"
-import { Link, useParams } from "react-router"
+import { ArrowLeft, Layers, Pencil, Search } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { Link, useNavigate, useParams } from "react-router"
 import { APP_ROUTES } from "../../../app/router/routes"
 import { PageStatusBadge } from "../components/PageStatusBadge"
-import {
-    getPageById,
-    getSectionsByPageId,
-    updateSectionsOrder,
-} from "../services/pagesMockService"
-
+import { getPageById } from "../services/pagesService"
+import type { CmsPage, PageSection } from "../types/page.types"
 
 function getEditPath(pageId: string) {
     return APP_ROUTES.pagesEdit.replace(":id", pageId)
 }
 
+function getSectionContentPath(pageId: string, sectionId: string) {
+    return APP_ROUTES.pagesSectionContent
+        .replace(":pageId", pageId)
+        .replace(":sectionId", sectionId)
+}
+
 export function PageBuilderPage() {
     const { id } = useParams()
-    const page = id ? getPageById(id) : undefined
-    const [search, setSearch] = useState("")
-    const [sectionsVersion, setSectionsVersion] = useState(0)
-    const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null)
+    const navigate = useNavigate()
 
-    const sections = useMemo(() => {
+    const [page, setPage] = useState<CmsPage | null>(null)
+    const [sections, setSections] = useState<PageSection[]>([])
+    const [search, setSearch] = useState("")
+    const [isLoading, setIsLoading] = useState(true)
+    const [errorMessage, setErrorMessage] = useState("")
+
+    useEffect(() => {
+        loadPageBuilder()
+    }, [id])
+
+    async function loadPageBuilder() {
         if (!id) {
-            return []
+            setIsLoading(false)
+            setPage(null)
+            setSections([])
+            return
         }
 
-        const pageSections = getSectionsByPageId(id)
+        try {
+            setIsLoading(true)
+            setErrorMessage("")
+
+            const pageResponse = await getPageById(id)
+
+            setPage(pageResponse.page)
+            setSections(pageResponse.sections)
+        } catch {
+            setErrorMessage("No se pudo cargar el builder de la página.")
+            setPage(null)
+            setSections([])
+        } finally {
+            setIsLoading(false)
+        }
+    }
+
+    const filteredSections = useMemo(() => {
         const searchValue = search.trim().toLowerCase()
 
         if (!searchValue) {
-            return pageSections
+            return sections
         }
 
-        return pageSections.filter((section) => {
+        return sections.filter((section) => {
             return (
                 section.name.toLowerCase().includes(searchValue) ||
-                section.template.toLowerCase().includes(searchValue)
+                section.template.toLowerCase().includes(searchValue) ||
+                String(section.displayTypeCode ?? "")
+                    .toLowerCase()
+                    .includes(searchValue)
             )
         })
-    }, [id, search, sectionsVersion])
+    }, [sections, search])
 
-    function handleDrop(targetSectionId: string) {
-        if (!id || !draggedSectionId || draggedSectionId === targetSectionId || search.trim()) {
-            setDraggedSectionId(null)
-            return
-        }
-
-        const draggedIndex = sections.findIndex(
-            (section) => section.id === draggedSectionId,
+    if (isLoading) {
+        return (
+            <div className="rounded-2xl border border-alquimia-border bg-alquimia-white p-8 text-sm font-bold text-alquimia-black shadow-sm">
+                Cargando builder de página...
+            </div>
         )
-        const targetIndex = sections.findIndex((section) => section.id === targetSectionId)
-
-        if (draggedIndex === -1 || targetIndex === -1) {
-            setDraggedSectionId(null)
-            return
-        }
-
-        const nextSections = [...sections]
-        const [draggedSection] = nextSections.splice(draggedIndex, 1)
-
-        nextSections.splice(targetIndex, 0, draggedSection)
-
-        const orderedSections = nextSections.map((section, index) => ({
-            ...section,
-            order: index + 1,
-        }))
-
-        updateSectionsOrder(id, orderedSections)
-        setSectionsVersion((currentVersion) => currentVersion + 1)
-        setDraggedSectionId(null)
     }
 
     if (!page) {
@@ -124,29 +133,37 @@ export function PageBuilderPage() {
                     </h1>
 
                     <p className="mt-2 max-w-2xl text-sm font-bold leading-6 text-alquimia-black">
-                        Organiza las secciones reutilizables de la página{" "}
-                        <span className="font-bold text-alquimia-black">{page.name}</span>.
+                        Organiza y revisa las secciones configuradas para{" "}
+                        <span className="font-bold text-alquimia-black">
+                            {page.name}
+                        </span>
+                        .
                     </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
                     <Link
                         to={getEditPath(page.id)}
-                        className="inline-flex h-11 items-center justify-center rounded-xl border border-alquimia-border bg-alquimia-white px-5 text-sm font-bold text-alquimia-black transition hover:bg-alquimia-soft"
+                        className="inline-flex h-11 items-center justify-center rounded-xl border border-alquimia-border bg-alquimia-white px-5 text-sm font-bold text-alquimia-black transition hover:bg-alquimia-cream/25"
                     >
                         <ArrowLeft className="mr-2 h-4 w-4" />
                         Volver a editar
                     </Link>
 
-                    <button
-                        type="button"
+                    <Link
+                        to={getEditPath(page.id)}
                         className="inline-flex h-11 items-center justify-center rounded-xl bg-alquimia-black px-5 text-sm font-bold text-alquimia-white shadow-sm transition hover:bg-alquimia-black/90"
                     >
-                        <Plus className="mr-2 h-4 w-4" />
-                        Agregar sección
-                    </button>
+                        Gestionar secciones
+                    </Link>
                 </div>
             </section>
+
+            {errorMessage ? (
+                <div className="rounded-2xl border border-alquimia-danger/30 bg-alquimia-danger/10 px-5 py-4 text-sm font-bold text-alquimia-danger">
+                    {errorMessage}
+                </div>
+            ) : null}
 
             <section className="overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-sm">
                 <div className="flex flex-col gap-4 border-b border-alquimia-border bg-alquimia-white px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
@@ -156,32 +173,29 @@ export function PageBuilderPage() {
                         </h2>
 
                         <p className="mt-1 text-xs font-bold text-alquimia-black">
-                            {sections.length} secciones configuradas
+                            {filteredSections.length} secciones configuradas
                         </p>
                     </div>
 
-                    <label className="relative block">
+                    <label className="relative block w-full sm:max-w-xs">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-alquimia-black" />
 
                         <input
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                             placeholder="Buscar sección"
-                            className="h-10 w-full rounded-xl border border-alquimia-border bg-alquimia-soft pl-10 pr-4 text-sm font-bold text-alquimia-black outline-none transition placeholder:font-semibold placeholder:text-alquimia-muted focus:border-alquimia-gold focus:bg-alquimia-white sm:w-72"
+                            className="h-10 w-full rounded-xl border border-alquimia-border bg-alquimia-cream/25 pl-10 pr-4 text-sm font-bold text-alquimia-black outline-none transition placeholder:font-semibold placeholder:text-alquimia-muted focus:border-alquimia-gold focus:bg-alquimia-white"
                         />
                     </label>
                 </div>
 
-                {sections.length > 0 ? (
+                {filteredSections.length > 0 ? (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[760px] border-collapse text-left">
+                        <table className="w-full min-w-[880px] border-collapse text-left">
                             <thead>
-                                <tr className="border-b border-alquimia-border bg-alquimia-soft">
+                                <tr className="border-b border-alquimia-border bg-alquimia-cream/25">
                                     <th className="px-5 py-4 text-xs font-bold text-alquimia-black">
-                                        <span className="inline-flex items-center gap-1">
-                                            Order
-                                            <ChevronDown className="h-3.5 w-3.5 text-alquimia-black" />
-                                        </span>
+                                        Order
                                     </th>
 
                                     <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
@@ -189,7 +203,11 @@ export function PageBuilderPage() {
                                     </th>
 
                                     <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
-                                        Template
+                                        Display type
+                                    </th>
+
+                                    <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
+                                        Cards
                                     </th>
 
                                     <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
@@ -203,88 +221,82 @@ export function PageBuilderPage() {
                             </thead>
 
                             <tbody>
-                                {sections.map((section) => {
-                                    const isDragging = draggedSectionId === section.id
+                                {filteredSections.map((section) => (
+                                    <tr
+                                        key={section.id}
+                                        className="border-b border-alquimia-border/70 transition hover:bg-alquimia-cream/25"
+                                    >
+                                        <td className="px-5 py-4 text-sm font-bold text-alquimia-black">
+                                            {section.order}
+                                        </td>
 
-                                    return (
-                                        <tr
-                                            key={section.id}
-                                            draggable={!search.trim()}
-                                            onDragStart={(event) => {
-                                                if (search.trim()) {
-                                                    return
-                                                }
-
-                                                setDraggedSectionId(section.id)
-                                                event.dataTransfer.effectAllowed = "move"
-                                            }}
-                                            onDragOver={(event) => {
-                                                if (!draggedSectionId || search.trim()) {
-                                                    return
-                                                }
-
-                                                event.preventDefault()
-                                            }}
-                                            onDrop={(event) => {
-                                                event.preventDefault()
-                                                handleDrop(section.id)
-                                            }}
-                                            onDragEnd={() => setDraggedSectionId(null)}
-                                            className={`border-b border-alquimia-border/70 transition hover:bg-alquimia-soft/80 ${
-                                                isDragging ? "bg-alquimia-soft opacity-60" : ""
-                                            } ${
-                                                search.trim()
-                                                    ? ""
-                                                    : "cursor-grab active:cursor-grabbing"
-                                            }`}
-                                        >
-                                            <td className="px-5 py-4 text-sm font-bold text-alquimia-black">
-                                                {section.order}
-                                            </td>
-
-                                            <td className="px-4 py-4 text-sm font-bold text-alquimia-black">
+                                        <td className="px-4 py-4">
+                                            <p className="text-sm font-bold text-alquimia-black">
                                                 {section.name}
-                                            </td>
+                                            </p>
 
-                                            <td className="px-4 py-4 text-sm font-semibold text-alquimia-black">
-                                                {section.template}
-                                            </td>
+                                            <p className="mt-1 text-xs font-semibold text-alquimia-muted">
+                                                {section.typeLevel}
+                                            </p>
+                                        </td>
 
-                                            <td className="px-4 py-4">
-                                                <PageStatusBadge status={section.status} />
-                                            </td>
+                                        <td className="px-4 py-4 text-sm font-semibold text-alquimia-black">
+                                            {section.displayTypeCode || section.template}
+                                        </td>
 
-                                            <td className="px-5 py-4">
-                                                <div className="flex items-center justify-end gap-3">
-                                                    <button
-                                                        type="button"
-                                                        className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-black transition hover:text-alquimia-gold"
-                                                    >
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                        Editar
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    )
-                                })}
+                                        <td className="px-4 py-4 text-sm font-bold text-alquimia-black">
+                                            {section.cards.length}
+                                        </td>
+
+                                        <td className="px-4 py-4">
+                                            <PageStatusBadge status={section.status} />
+                                        </td>
+
+                                        <td className="px-5 py-4">
+                                            <div className="flex items-center justify-end gap-4">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        navigate(
+                                                            getSectionContentPath(
+                                                                page.id,
+                                                                section.id,
+                                                            ),
+                                                        )
+                                                    }
+                                                    className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-black transition hover:text-alquimia-gold"
+                                                >
+                                                    <Pencil className="h-3.5 w-3.5" />
+                                                    Editar contenido
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))}
                             </tbody>
                         </table>
                     </div>
                 ) : (
                     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-                        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-alquimia-soft text-alquimia-black">
+                        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-alquimia-cream/25 text-alquimia-black">
                             <Layers className="h-7 w-7" />
                         </div>
 
                         <h3 className="text-lg font-bold text-alquimia-black">
-                            No sections added yet
+                            No hay secciones registradas
                         </h3>
 
                         <p className="mt-2 max-w-md text-sm font-bold leading-6 text-alquimia-black">
-                            Este builder permitirá agregar templates como hero, productos destacados,
-                            galería, ubicación, about section y banners.
+                            Para agregar secciones, vuelve a editar la página y usa el botón
+                            de gestión de secciones.
                         </p>
+
+                        <Link
+                            to={getEditPath(page.id)}
+                            className="mt-5 inline-flex h-11 items-center justify-center rounded-xl bg-alquimia-black px-5 text-sm font-bold text-alquimia-white shadow-sm transition hover:bg-alquimia-black/90"
+                        >
+                            Gestionar secciones
+                        </Link>
                     </div>
                 )}
             </section>

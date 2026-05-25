@@ -36,7 +36,7 @@ export function PagesPagination({
                     <select
                         value={pageSize}
                         onChange={(event) => onPageSizeChange(Number(event.target.value))}
-                        className="h-11 appearance-none rounded-full border border-alquimia-border bg-alquimia-white px-5 pr-11 text-sm font-bold text-alquimia-black outline-none transition hover:bg-alquimia-soft focus:border-alquimia-gold focus:ring-4 focus:ring-alquimia-gold/20"
+                        className="h-11 appearance-none rounded-full border border-alquimia-border bg-alquimia-white px-5 pr-11 text-sm font-bold text-alquimia-black outline-none transition hover:bg-alquimia-cream/25 focus:border-alquimia-gold focus:ring-4 focus:ring-alquimia-gold/20"
                     >
                         <option value="5">Show 5 results</option>
                         <option value="10">Show 10 results</option>
@@ -52,7 +52,7 @@ export function PagesPagination({
                     type="button"
                     onClick={onPreviousPage}
                     disabled={currentPage === 1}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-soft disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream/25 disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label="Página anterior"
                 >
                     <ChevronLeft className="h-5 w-5" />
@@ -66,7 +66,7 @@ export function PagesPagination({
                     type="button"
                     onClick={onNextPage}
                     disabled={currentPage === totalPages}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-soft disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream/25 disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label="Página siguiente"
                 >
                     <ChevronRight className="h-5 w-5" />

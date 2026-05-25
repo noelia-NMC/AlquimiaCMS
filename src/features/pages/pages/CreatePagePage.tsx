@@ -1,36 +1,86 @@
-import { useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router"
 import { APP_ROUTES } from "../../../app/router/routes"
 import { PageForm } from "../components/PageForm"
 import { PageSectionsListView } from "../components/PageSectionsListView"
-import { createPage } from "../services/pagesMockService"
-import type { PageFormValues } from "../types/page.types"
+import {
+    createPage,
+    getPageStatuses,
+    getStatusIdByPageStatus,
+} from "../services/pagesService"
+import type { PageFormValues, PageStatusOption } from "../types/page.types"
 
 export function CreatePagePage() {
     const navigate = useNavigate()
 
     const [values, setValues] = useState<PageFormValues>({
+        path: "",
         name: "",
+        title: "",
         description: "",
         status: "active",
     })
 
+    const [statusOptions, setStatusOptions] = useState<PageStatusOption[]>([])
     const [sectionsSearch, setSectionsSearch] = useState("")
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [errorMessage, setErrorMessage] = useState("")
 
-    const sections = useMemo(() => {
-        return []
+    useEffect(() => {
+        loadStatuses()
     }, [])
 
-    function handleSubmit() {
-        const newPage = createPage({
-            name: values.name.trim() || "Nueva página",
-            description: values.description.trim() || "Sin descripción",
-            unit: "PÁGINA PRINCIPAL",
-            order: 0,
-            status: values.status,
-        })
+    async function loadStatuses() {
+        try {
+            const statuses = await getPageStatuses()
 
-        navigate(APP_ROUTES.pagesEdit.replace(":id", newPage.id))
+            setStatusOptions(statuses)
+
+            if (statuses.length > 0) {
+                setValues((currentValues) => ({
+                    ...currentValues,
+                    status: statuses[0].value,
+                }))
+            }
+        } catch {
+            setErrorMessage("No se pudieron cargar los estados de página.")
+        }
+    }
+
+    async function handleSubmit() {
+        const statusId = getStatusIdByPageStatus(statusOptions, values.status)
+
+        if (!statusId) {
+            setErrorMessage("No existe un estado válido para crear la página.")
+            return
+        }
+
+        if (!values.name.trim() || !values.path.trim() || !values.title.trim()) {
+            setErrorMessage("Completa Name, Path y Title antes de guardar.")
+            return
+        }
+
+        try {
+            setIsSubmitting(true)
+            setErrorMessage("")
+
+            const newPage = await createPage({
+                path: values.path.trim(),
+                name: values.name.trim(),
+                statusId,
+                title: values.title.trim(),
+                description: values.description.trim(),
+                typeLevel: "ONE_LEVEL",
+                images: [],
+                links: [],
+            })
+
+            navigate(APP_ROUTES.pagesEdit.replace(":id", newPage.id))
+        } catch {
+            setErrorMessage("No se pudo crear la página.")
+        } finally {
+            setIsSubmitting(false)
+        }
     }
 
     return (
@@ -55,16 +105,24 @@ export function CreatePagePage() {
                 </div>
             </section>
 
+            {errorMessage ? (
+                <div className="rounded-2xl border border-alquimia-danger/30 bg-alquimia-danger/10 px-5 py-4 text-sm font-bold text-alquimia-danger">
+                    {errorMessage}
+                </div>
+            ) : null}
+
             <PageForm
                 values={values}
                 submitLabel="Guardar página"
+                statusOptions={statusOptions}
+                isSubmitting={isSubmitting}
                 onChange={setValues}
                 onSubmit={handleSubmit}
                 onCancel={() => navigate(APP_ROUTES.pages)}
             />
 
             <PageSectionsListView
-                sections={sections}
+                sections={[]}
                 search={sectionsSearch}
                 onSearchChange={setSectionsSearch}
                 showSearch={false}

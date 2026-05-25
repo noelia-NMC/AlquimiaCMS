@@ -154,7 +154,11 @@ export function PageSectionsListView({
                                 </th>
 
                                 <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
-                                    Template
+                                    Display type
+                                </th>
+
+                                <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
+                                    Cards
                                 </th>
 
                                 <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
@@ -203,7 +207,11 @@ export function PageSectionsListView({
                                         </td>
 
                                         <td className="px-4 py-4 text-sm font-semibold text-alquimia-black">
-                                            {section.template}
+                                            {section.displayTypeCode || section.template}
+                                        </td>
+
+                                        <td className="px-4 py-4 text-sm font-bold text-alquimia-black">
+                                            {section.cards.length}
                                         </td>
 
                                         <td className="px-4 py-4">
@@ -257,9 +265,9 @@ export function PageSectionsListView({
 
             <DeleteConfirmationModal
                 isOpen={Boolean(sectionToDelete)}
-                title="Eliminar sección"
-                description={`Esta acción eliminará la sección "${sectionToDelete?.name ?? ""}". El orden de las secciones restantes se ajustará automáticamente.`}
-                confirmLabel="Eliminar sección"
+                title="Quitar sección"
+                description={`Esta acción quitará la sección "${sectionToDelete?.name ?? ""}" de esta página.`}
+                confirmLabel="Quitar sección"
                 cancelLabel="Cancelar"
                 onConfirm={handleConfirmDelete}
                 onCancel={() => setSectionToDelete(null)}

@@ -24,7 +24,7 @@ export function DeleteConfirmationModal({
     }
 
     return (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-alquimia-black/45 px-4">
+        <div className="fixed inset-0 z-90 flex items-center justify-center bg-alquimia-black/45 px-4">
             <div className="w-full max-w-md overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-2xl">
                 <div className="flex items-start justify-between gap-4 border-b border-alquimia-border px-6 py-5">
                     <div className="flex items-start gap-4">

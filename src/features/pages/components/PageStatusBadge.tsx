@@ -1,4 +1,4 @@
-import { getStatusLabel } from "../services/pagesMockService"
+import { getStatusLabel } from "../services/pagesService"
 import type { PageStatus } from "../types/page.types"
 
 interface PageStatusBadgeProps {

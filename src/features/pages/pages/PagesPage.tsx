@@ -1,19 +1,40 @@
 import { Plus } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router"
 import { APP_ROUTES } from "../../../app/router/routes"
 import { PageFilterTabs } from "../components/PageFilterTabs"
 import { PagesListView } from "../components/PagesListView"
 import { PagesPagination } from "../components/PagesPagination"
-import { deletePage, getPages } from "../services/pagesMockService"
+import { deletePage, getPages } from "../services/pagesService"
 import type { CmsPage, PageFilter } from "../types/page.types"
 
 export function PagesPage() {
-    const [pages, setPages] = useState<CmsPage[]>(() => getPages())
+    const [pages, setPages] = useState<CmsPage[]>([])
     const [filter, setFilter] = useState<PageFilter>("active")
     const [search, setSearch] = useState("")
     const [currentPage, setCurrentPage] = useState(1)
     const [pageSize, setPageSize] = useState(5)
+    const [isLoading, setIsLoading] = useState(true)
+    const [errorMessage, setErrorMessage] = useState("")
+
+    useEffect(() => {
+        loadPages()
+    }, [])
+
+    async function loadPages() {
+        try {
+            setIsLoading(true)
+            setErrorMessage("")
+
+            const pagesResponse = await getPages()
+
+            setPages(pagesResponse)
+        } catch {
+            setErrorMessage("No se pudieron cargar las páginas.")
+        } finally {
+            setIsLoading(false)
+        }
+    }
 
     const filteredPages = useMemo(() => {
         return pages.filter((page) => {
@@ -23,7 +44,9 @@ export function PagesPage() {
             const matchesSearch =
                 !searchValue ||
                 page.name.toLowerCase().includes(searchValue) ||
-                page.description.toLowerCase().includes(searchValue)
+                page.title.toLowerCase().includes(searchValue) ||
+                page.description.toLowerCase().includes(searchValue) ||
+                page.path.toLowerCase().includes(searchValue)
 
             return matchesFilter && matchesSearch
         })
@@ -53,11 +76,17 @@ export function PagesPage() {
         setCurrentPage(1)
     }
 
-    function handleDeletePage(pageId: string) {
-        const updatedPages = deletePage(pageId)
+    async function handleDeletePage(pageId: string) {
+        try {
+            await deletePage(pageId)
 
-        setPages(updatedPages)
-        setCurrentPage(1)
+            setPages((currentPages) =>
+                currentPages.filter((page) => page.id !== pageId),
+            )
+            setCurrentPage(1)
+        } catch {
+            setErrorMessage("No se pudo eliminar la página.")
+        }
     }
 
     function goToPreviousPage() {
@@ -96,10 +125,17 @@ export function PagesPage() {
                 <PageFilterTabs value={filter} onChange={handleFilterChange} />
             </section>
 
+            {errorMessage ? (
+                <div className="rounded-2xl border border-alquimia-danger/30 bg-alquimia-danger/10 px-5 py-4 text-sm font-bold text-alquimia-danger">
+                    {errorMessage}
+                </div>
+            ) : null}
+
             <section className="overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-sm">
                 <PagesListView
                     pages={paginatedPages}
                     search={search}
+                    isLoading={isLoading}
                     onSearchChange={handleSearchChange}
                     onDelete={handleDeletePage}
                 />

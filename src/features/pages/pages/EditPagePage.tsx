@@ -1,22 +1,29 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { APP_ROUTES } from "../../../app/router/routes"
 import { PageForm } from "../components/PageForm"
 import { PageSectionsListView } from "../components/PageSectionsListView"
 import { SectionTemplatePickerModal } from "../components/SectionTemplatePickerModal"
 import {
-    createSection,
-    deleteSection,
+    createSectionForPage,
+    createSectionNameFromDisplayType,
+    getDisplayTypeIdForSection,
+    getDisplayTypes,
     getPageById,
-    getSectionsByPageId,
+    getPageStatuses,
+    getStatusIdByPageStatus,
+    publishPage,
+    removeSectionFromPage,
     updatePage,
-    updateSectionsOrder,
-} from "../services/pagesMockService"
+    updateSection,
+} from "../services/pagesService"
 import type {
+    CmsPage,
+    CommonTypeOption,
     PageFormValues,
     PageSection,
     PageStatus,
-    SectionTemplate,
+    PageStatusOption,
 } from "../types/page.types"
 
 function getSectionContentPath(pageId: string, sectionId: string) {
@@ -29,24 +36,65 @@ export function EditPagePage() {
     const { id } = useParams()
     const navigate = useNavigate()
 
-    const currentPage = id ? getPageById(id) : undefined
-    const [sectionsVersion, setSectionsVersion] = useState(0)
-    const [isTemplatePickerOpen, setIsTemplatePickerOpen] = useState(false)
-
+    const [currentPage, setCurrentPage] = useState<CmsPage | null>(null)
+    const [pageSections, setPageSections] = useState<PageSection[]>([])
+    const [statusOptions, setStatusOptions] = useState<PageStatusOption[]>([])
+    const [displayTypes, setDisplayTypes] = useState<CommonTypeOption[]>([])
     const [values, setValues] = useState<PageFormValues>({
-        name: currentPage?.name ?? "",
-        description: currentPage?.description ?? "",
-        status: currentPage?.status ?? "active",
+        path: "",
+        name: "",
+        title: "",
+        description: "",
+        status: "active",
     })
-
     const [sectionsSearch, setSectionsSearch] = useState("")
+    const [isLoading, setIsLoading] = useState(true)
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [isTemplatePickerOpen, setIsTemplatePickerOpen] = useState(false)
+    const [isDisplayTypesLoading, setIsDisplayTypesLoading] = useState(false)
+    const [errorMessage, setErrorMessage] = useState("")
 
-    const sections = useMemo(() => {
+    useEffect(() => {
+        loadPageData()
+    }, [id])
+
+    async function loadPageData() {
         if (!id) {
-            return []
+            return
         }
 
-        const pageSections = getSectionsByPageId(id)
+        try {
+            setIsLoading(true)
+            setIsDisplayTypesLoading(true)
+            setErrorMessage("")
+
+            const [pageResponse, statuses, displayTypesResponse] = await Promise.all([
+                getPageById(id),
+                getPageStatuses(),
+                getDisplayTypes(),
+            ])
+
+            setCurrentPage(pageResponse.page)
+            setPageSections(pageResponse.sections)
+            setStatusOptions(statuses)
+            setDisplayTypes(displayTypesResponse)
+
+            setValues({
+                path: pageResponse.page.path,
+                name: pageResponse.page.name,
+                title: pageResponse.page.title,
+                description: pageResponse.page.description,
+                status: pageResponse.page.status,
+            })
+        } catch {
+            setErrorMessage("No se pudo cargar la página.")
+        } finally {
+            setIsLoading(false)
+            setIsDisplayTypesLoading(false)
+        }
+    }
+
+    const sections = useMemo(() => {
         const searchValue = sectionsSearch.trim().toLowerCase()
 
         if (!searchValue) {
@@ -56,69 +104,189 @@ export function EditPagePage() {
         return pageSections.filter((section) => {
             return (
                 section.name.toLowerCase().includes(searchValue) ||
-                section.template.toLowerCase().includes(searchValue)
+                section.template.toLowerCase().includes(searchValue) ||
+                String(section.displayTypeCode ?? "")
+                    .toLowerCase()
+                    .includes(searchValue)
             )
         })
-    }, [id, sectionsSearch, sectionsVersion])
+    }, [pageSections, sectionsSearch])
 
-    function refreshSections() {
-        setSectionsVersion((currentVersion) => currentVersion + 1)
+    async function savePage(nextStatus?: PageStatus) {
+        if (!id) {
+            return null
+        }
+
+        const statusToSave = nextStatus ?? values.status
+        const statusId = getStatusIdByPageStatus(statusOptions, statusToSave)
+
+        if (!statusId) {
+            setErrorMessage("No existe un estado válido para actualizar la página.")
+            return null
+        }
+
+        if (!values.name.trim() || !values.path.trim() || !values.title.trim()) {
+            setErrorMessage("Completa Name, Path y Title antes de guardar.")
+            return null
+        }
+
+        const updatedPage = await updatePage(id, {
+            path: values.path.trim(),
+            name: values.name.trim(),
+            statusId,
+            title: values.title.trim(),
+            description: values.description.trim(),
+            typeLevel: currentPage?.typeLevel ?? "ONE_LEVEL",
+            images: [],
+            links: [],
+        })
+
+        setCurrentPage(updatedPage)
+
+        return updatedPage
     }
 
-    function savePage(nextStatus?: PageStatus) {
+    async function handleSubmit() {
+        try {
+            setIsSubmitting(true)
+            setErrorMessage("")
+
+            await savePage()
+            navigate(APP_ROUTES.pages)
+        } catch {
+            setErrorMessage("No se pudo actualizar la página.")
+        } finally {
+            setIsSubmitting(false)
+        }
+    }
+
+    async function handleToggleStatus() {
         if (!id) {
             return
         }
 
-        updatePage(id, {
-            name: values.name.trim() || "Página sin nombre",
-            description: values.description.trim() || "Sin descripción",
-            unit: currentPage?.unit ?? "PÁGINA PRINCIPAL",
-            order: currentPage?.order ?? 0,
-            status: nextStatus ?? values.status,
-        })
-    }
+        const nextStatus: PageStatus =
+            values.status === "active" ? "inactive" : "active"
 
-    function handleSubmit() {
-        savePage()
-        navigate(APP_ROUTES.pages)
-    }
+        try {
+            setIsSubmitting(true)
+            setErrorMessage("")
 
-    function handleToggleStatus() {
-        const nextStatus: PageStatus = values.status === "active" ? "inactive" : "active"
+            if (nextStatus === "active") {
+                const publishedPage = await publishPage(id)
 
-        setValues((currentValues) => ({
-            ...currentValues,
-            status: nextStatus,
-        }))
+                setCurrentPage(publishedPage)
+                setValues((currentValues) => ({
+                    ...currentValues,
+                    status: publishedPage.status,
+                }))
+                return
+            }
 
-        savePage(nextStatus)
-    }
+            const updatedPage = await savePage(nextStatus)
 
-    function handleSectionsReorder(nextSections: PageSection[]) {
-        if (!id || sectionsSearch.trim()) {
-            return
+            if (updatedPage) {
+                setValues((currentValues) => ({
+                    ...currentValues,
+                    status: updatedPage.status,
+                }))
+            }
+        } catch {
+            setErrorMessage("No se pudo cambiar el estado de la página.")
+        } finally {
+            setIsSubmitting(false)
         }
-
-        updateSectionsOrder(id, nextSections)
-        refreshSections()
     }
 
-    function handleDeleteSection(sectionId: string) {
-        deleteSection(sectionId)
-        refreshSections()
-    }
-
-    function handleCreateSection(template: SectionTemplate) {
+    async function handleCreateSection(displayType: CommonTypeOption) {
         if (!currentPage) {
             return
         }
 
-        const newSection = createSection(currentPage, template)
+        try {
+            setIsSubmitting(true)
+            setErrorMessage("")
 
-        setIsTemplatePickerOpen(false)
-        refreshSections()
-        navigate(getSectionContentPath(currentPage.id, newSection.id))
+            const newSection = await createSectionForPage(currentPage, {
+                name: createSectionNameFromDisplayType(displayType),
+                displayTypeId: displayType.id,
+                displayOrder: pageSections.length + 1,
+                isVisible: true,
+                typeLevel: "ONE_LEVEL",
+            })
+
+            setPageSections((currentSections) =>
+                [...currentSections, newSection].sort(
+                    (firstSection, secondSection) =>
+                        firstSection.order - secondSection.order,
+                ),
+            )
+            setIsTemplatePickerOpen(false)
+            navigate(getSectionContentPath(currentPage.id, newSection.id))
+        } catch {
+            setErrorMessage("No se pudo crear la sección.")
+        } finally {
+            setIsSubmitting(false)
+        }
+    }
+
+    async function handleSectionsReorder(nextSections: PageSection[]) {
+        if (!currentPage || sectionsSearch.trim()) {
+            return
+        }
+
+        const previousSections = pageSections
+
+        try {
+            setPageSections(nextSections)
+            setErrorMessage("")
+
+            await Promise.all(
+                nextSections.map((section) => {
+                    const displayTypeId = getDisplayTypeIdForSection(
+                        displayTypes,
+                        section,
+                    )
+
+                    if (!displayTypeId) {
+                        throw new Error("Missing displayTypeId")
+                    }
+
+                    return updateSection(section, {
+                        name: section.name,
+                        displayTypeId,
+                        displayOrder: section.order,
+                        isVisible: section.isVisible,
+                        typeLevel: section.typeLevel,
+                    })
+                }),
+            )
+        } catch {
+            setPageSections(previousSections)
+            setErrorMessage("No se pudo actualizar el orden de las secciones.")
+        }
+    }
+
+    async function handleDeleteSection(sectionId: string) {
+        if (!currentPage) {
+            return
+        }
+
+        try {
+            setErrorMessage("")
+            await removeSectionFromPage(sectionId, currentPage.id)
+
+            setPageSections((currentSections) =>
+                currentSections
+                    .filter((section) => section.id !== sectionId)
+                    .map((section, index) => ({
+                        ...section,
+                        order: index + 1,
+                    })),
+            )
+        } catch {
+            setErrorMessage("No se pudo quitar la sección de esta página.")
+        }
     }
 
     function handleEditSection(section: PageSection) {
@@ -127,6 +295,14 @@ export function EditPagePage() {
         }
 
         navigate(getSectionContentPath(currentPage.id, section.id))
+    }
+
+    if (isLoading) {
+        return (
+            <div className="rounded-2xl border border-alquimia-border bg-alquimia-white p-8 text-sm font-bold text-alquimia-black shadow-sm">
+                Cargando página...
+            </div>
+        )
     }
 
     if (!currentPage) {
@@ -184,7 +360,8 @@ export function EditPagePage() {
                 <button
                     type="button"
                     onClick={handleToggleStatus}
-                    className="inline-flex h-11 items-center justify-center rounded-xl bg-alquimia-danger px-5 text-sm font-bold text-alquimia-white shadow-sm transition hover:brightness-95"
+                    disabled={isSubmitting}
+                    className="inline-flex h-11 items-center justify-center rounded-xl bg-alquimia-danger px-5 text-sm font-bold text-alquimia-white shadow-sm transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     {values.status === "active"
                         ? "Marcar como Inactivo"
@@ -192,9 +369,17 @@ export function EditPagePage() {
                 </button>
             </section>
 
+            {errorMessage ? (
+                <div className="rounded-2xl border border-alquimia-danger/30 bg-alquimia-danger/10 px-5 py-4 text-sm font-bold text-alquimia-danger">
+                    {errorMessage}
+                </div>
+            ) : null}
+
             <PageForm
                 values={values}
                 submitLabel="Guardar cambios"
+                statusOptions={statusOptions}
+                isSubmitting={isSubmitting}
                 onChange={setValues}
                 onSubmit={handleSubmit}
                 onCancel={() => navigate(APP_ROUTES.pages)}
@@ -214,8 +399,10 @@ export function EditPagePage() {
 
             <SectionTemplatePickerModal
                 isOpen={isTemplatePickerOpen}
+                displayTypes={displayTypes}
+                isLoading={isDisplayTypesLoading}
                 onClose={() => setIsTemplatePickerOpen(false)}
-                onSelectTemplate={handleCreateSection}
+                onSelectDisplayType={handleCreateSection}
             />
         </div>
     )

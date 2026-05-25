@@ -9,6 +9,7 @@ import { PageStatusBadge } from "./PageStatusBadge"
 interface PagesListViewProps {
     pages: CmsPage[]
     search: string
+    isLoading?: boolean
     onSearchChange: (value: string) => void
     onDelete: (pageId: string) => void
 }
@@ -20,6 +21,7 @@ function getEditPath(pageId: string) {
 export function PagesListView({
     pages,
     search,
+    isLoading = false,
     onSearchChange,
     onDelete,
 }: PagesListViewProps) {
@@ -51,11 +53,15 @@ export function PagesListView({
             </div>
 
             <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] border-collapse text-left">
+                <table className="w-full min-w-[820px] border-collapse text-left">
                     <thead>
                         <tr className="border-b border-alquimia-border bg-alquimia-cream/25">
                             <th className="px-5 py-4 text-xs font-bold text-alquimia-black">
                                 Name
+                            </th>
+
+                            <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
+                                Path
                             </th>
 
                             <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
@@ -73,46 +79,81 @@ export function PagesListView({
                     </thead>
 
                     <tbody>
-                        {pages.map((page) => (
-                            <tr
-                                key={page.id}
-                                className="border-b border-alquimia-border/70 transition hover:bg-alquimia-cream/25"
-                            >
-                                <td className="px-5 py-4 text-sm font-bold text-alquimia-black">
-                                    {page.name}
-                                </td>
-
-                                <td className="px-4 py-4 text-sm font-semibold text-alquimia-black">
-                                    {page.description}
-                                </td>
-
-                                <td className="px-4 py-4">
-                                    <PageStatusBadge status={page.status} />
-                                </td>
-
-                                <td className="px-5 py-4">
-                                    <div className="flex items-center justify-end gap-4">
-                                        <button
-                                            type="button"
-                                            onClick={() => navigate(getEditPath(page.id))}
-                                            className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-black transition hover:text-alquimia-gold"
-                                        >
-                                            <Pencil className="h-3.5 w-3.5" />
-                                            Editar
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => setPageToDelete(page)}
-                                            className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-danger transition hover:brightness-90"
-                                        >
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                            Eliminar
-                                        </button>
-                                    </div>
+                        {isLoading ? (
+                            <tr>
+                                <td
+                                    colSpan={5}
+                                    className="px-5 py-10 text-center text-sm font-bold text-alquimia-black"
+                                >
+                                    Cargando páginas...
                                 </td>
                             </tr>
-                        ))}
+                        ) : null}
+
+                        {!isLoading && pages.length === 0 ? (
+                            <tr>
+                                <td
+                                    colSpan={5}
+                                    className="px-5 py-10 text-center text-sm font-bold text-alquimia-black"
+                                >
+                                    No hay páginas para mostrar.
+                                </td>
+                            </tr>
+                        ) : null}
+
+                        {!isLoading
+                            ? pages.map((page) => (
+                                <tr
+                                    key={page.id}
+                                    className="border-b border-alquimia-border/70 transition hover:bg-alquimia-cream/25"
+                                >
+                                    <td className="px-5 py-4">
+                                        <p className="text-sm font-bold text-alquimia-black">
+                                            {page.name}
+                                        </p>
+                                        <p className="mt-1 text-xs font-semibold text-alquimia-muted">
+                                            {page.title}
+                                        </p>
+                                    </td>
+
+                                    <td className="px-4 py-4 text-sm font-bold text-alquimia-black">
+                                        {page.path}
+                                    </td>
+
+                                    <td className="px-4 py-4 text-sm font-semibold text-alquimia-black">
+                                        {page.description}
+                                    </td>
+
+                                    <td className="px-4 py-4">
+                                        <PageStatusBadge status={page.status} />
+                                    </td>
+
+                                    <td className="px-5 py-4">
+                                        <div className="flex items-center justify-end gap-4">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    navigate(getEditPath(page.id))
+                                                }
+                                                className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-black transition hover:text-alquimia-gold"
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" />
+                                                Editar
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => setPageToDelete(page)}
+                                                className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-danger transition hover:brightness-90"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                                Eliminar
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))
+                            : null}
                     </tbody>
                 </table>
             </div>
@@ -120,7 +161,7 @@ export function PagesListView({
             <DeleteConfirmationModal
                 isOpen={Boolean(pageToDelete)}
                 title="Eliminar página"
-                description={`Esta acción eliminará la página "${pageToDelete?.name ?? ""}" y sus secciones relacionadas. No podrás recuperar esta información desde el mock local.`}
+                description={`Esta acción eliminará la página "${pageToDelete?.name ?? ""}". El backend la manejará como eliminación lógica.`}
                 confirmLabel="Eliminar página"
                 cancelLabel="Cancelar"
                 onConfirm={handleConfirmDelete}
