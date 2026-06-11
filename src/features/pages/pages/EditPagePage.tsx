@@ -3,20 +3,20 @@ import { Link, useNavigate, useParams } from "react-router"
 import { APP_ROUTES } from "../../../app/router/routes"
 import { PageForm } from "../components/PageForm"
 import { PageSectionsListView } from "../components/PageSectionsListView"
-import { SectionTemplatePickerModal } from "../components/SectionTemplatePickerModal"
+import { SectionPickerModal } from "../components/SectionPickerModal"
+import { getPageSectionDisplayTypes } from "../services/pageCommonTypesService"
 import {
-    createSectionForPage,
-    createSectionNameFromDisplayType,
+    assignSectionToPage,
     getDisplayTypeIdForSection,
-    getDisplayTypes,
-    getPageById,
+    getSectionsCatalog,
+    removeSectionFromPage,
+    updateSection,
+} from "../services/pageSectionsService"
+import { getPageById, publishPage, updatePage } from "../services/pagesService"
+import {
     getPageStatuses,
     getStatusIdByPageStatus,
-    publishPage,
-    removeSectionFromPage,
-    updatePage,
-    updateSection,
-} from "../services/pagesService"
+} from "../services/pageStatusService"
 import type {
     CmsPage,
     CommonTypeOption,
@@ -26,10 +26,20 @@ import type {
     PageStatusOption,
 } from "../types/page.types"
 
-function getSectionContentPath(pageId: string, sectionId: string) {
+function getPageSectionContentPath(pageId: string, sectionId: string) {
     return APP_ROUTES.pagesSectionContent
         .replace(":pageId", pageId)
         .replace(":sectionId", sectionId)
+}
+
+function sortSections(sections: PageSection[]) {
+    return [...sections].sort((firstSection, secondSection) => {
+        if (firstSection.order !== secondSection.order) {
+            return firstSection.order - secondSection.order
+        }
+
+        return firstSection.name.localeCompare(secondSection.name)
+    })
 }
 
 export function EditPagePage() {
@@ -38,8 +48,10 @@ export function EditPagePage() {
 
     const [currentPage, setCurrentPage] = useState<CmsPage | null>(null)
     const [pageSections, setPageSections] = useState<PageSection[]>([])
+    const [sectionsCatalog, setSectionsCatalog] = useState<PageSection[]>([])
     const [statusOptions, setStatusOptions] = useState<PageStatusOption[]>([])
     const [displayTypes, setDisplayTypes] = useState<CommonTypeOption[]>([])
+
     const [values, setValues] = useState<PageFormValues>({
         path: "",
         name: "",
@@ -47,11 +59,13 @@ export function EditPagePage() {
         description: "",
         status: "active",
     })
+
     const [sectionsSearch, setSectionsSearch] = useState("")
     const [isLoading, setIsLoading] = useState(true)
     const [isSubmitting, setIsSubmitting] = useState(false)
-    const [isTemplatePickerOpen, setIsTemplatePickerOpen] = useState(false)
-    const [isDisplayTypesLoading, setIsDisplayTypesLoading] = useState(false)
+    const [isSectionPickerOpen, setIsSectionPickerOpen] = useState(false)
+    const [isSectionsCatalogLoading, setIsSectionsCatalogLoading] = useState(false)
+    const [isAssigningSection, setIsAssigningSection] = useState(false)
     const [errorMessage, setErrorMessage] = useState("")
 
     useEffect(() => {
@@ -60,22 +74,24 @@ export function EditPagePage() {
 
     async function loadPageData() {
         if (!id) {
+            setIsLoading(false)
+            setErrorMessage("No existe un ID válido para editar la página.")
             return
         }
 
         try {
             setIsLoading(true)
-            setIsDisplayTypesLoading(true)
             setErrorMessage("")
 
-            const [pageResponse, statuses, displayTypesResponse] = await Promise.all([
-                getPageById(id),
-                getPageStatuses(),
-                getDisplayTypes(),
-            ])
+            const [pageResponse, statuses, displayTypesResponse] =
+                await Promise.all([
+                    getPageById(id),
+                    getPageStatuses(),
+                    getPageSectionDisplayTypes(),
+                ])
 
             setCurrentPage(pageResponse.page)
-            setPageSections(pageResponse.sections)
+            setPageSections(sortSections(pageResponse.sections))
             setStatusOptions(statuses)
             setDisplayTypes(displayTypesResponse)
 
@@ -90,8 +106,28 @@ export function EditPagePage() {
             setErrorMessage("No se pudo cargar la página.")
         } finally {
             setIsLoading(false)
-            setIsDisplayTypesLoading(false)
         }
+    }
+
+    async function loadSectionsCatalog() {
+        try {
+            setIsSectionsCatalogLoading(true)
+            setErrorMessage("")
+
+            const sectionsResponse = await getSectionsCatalog()
+
+            setSectionsCatalog(sortSections(sectionsResponse))
+        } catch {
+            setSectionsCatalog([])
+            setErrorMessage("No se pudieron cargar las secciones disponibles.")
+        } finally {
+            setIsSectionsCatalogLoading(false)
+        }
+    }
+
+    async function openSectionPicker() {
+        setIsSectionPickerOpen(true)
+        await loadSectionsCatalog()
     }
 
     const sections = useMemo(() => {
@@ -106,6 +142,12 @@ export function EditPagePage() {
                 section.name.toLowerCase().includes(searchValue) ||
                 section.template.toLowerCase().includes(searchValue) ||
                 String(section.displayTypeCode ?? "")
+                    .toLowerCase()
+                    .includes(searchValue) ||
+                String(section.title ?? "")
+                    .toLowerCase()
+                    .includes(searchValue) ||
+                String(section.description ?? "")
                     .toLowerCase()
                     .includes(searchValue)
             )
@@ -138,7 +180,7 @@ export function EditPagePage() {
             description: values.description.trim(),
             typeLevel: currentPage?.typeLevel ?? "ONE_LEVEL",
             images: [],
-            links: [],
+            actions: [],
         })
 
         setCurrentPage(updatedPage)
@@ -180,6 +222,7 @@ export function EditPagePage() {
                     ...currentValues,
                     status: publishedPage.status,
                 }))
+
                 return
             }
 
@@ -198,35 +241,36 @@ export function EditPagePage() {
         }
     }
 
-    async function handleCreateSection(displayType: CommonTypeOption) {
+    async function handleAssignExistingSection(section: PageSection) {
         if (!currentPage) {
             return
         }
 
+        const alreadyAssigned = pageSections.some(
+            (currentSection) => currentSection.id === section.id,
+        )
+
+        if (alreadyAssigned) {
+            return
+        }
+
         try {
-            setIsSubmitting(true)
+            setIsAssigningSection(true)
             setErrorMessage("")
 
-            const newSection = await createSectionForPage(currentPage, {
-                name: createSectionNameFromDisplayType(displayType),
-                displayTypeId: displayType.id,
-                displayOrder: pageSections.length + 1,
-                isVisible: true,
-                typeLevel: "ONE_LEVEL",
-            })
+            await assignSectionToPage(section.id, currentPage.id)
 
-            setPageSections((currentSections) =>
-                [...currentSections, newSection].sort(
-                    (firstSection, secondSection) =>
-                        firstSection.order - secondSection.order,
-                ),
-            )
-            setIsTemplatePickerOpen(false)
-            navigate(getSectionContentPath(currentPage.id, newSection.id))
+            const refreshedPage = await getPageById(currentPage.id)
+
+            setCurrentPage(refreshedPage.page)
+            setPageSections(sortSections(refreshedPage.sections))
+            setIsSectionPickerOpen(false)
+
+            navigate(getPageSectionContentPath(currentPage.id, section.id))
         } catch {
-            setErrorMessage("No se pudo crear la sección.")
+            setErrorMessage("No se pudo asignar la sección a esta página.")
         } finally {
-            setIsSubmitting(false)
+            setIsAssigningSection(false)
         }
     }
 
@@ -274,6 +318,7 @@ export function EditPagePage() {
 
         try {
             setErrorMessage("")
+
             await removeSectionFromPage(sectionId, currentPage.id)
 
             setPageSections((currentSections) =>
@@ -294,7 +339,7 @@ export function EditPagePage() {
             return
         }
 
-        navigate(getSectionContentPath(currentPage.id, section.id))
+        navigate(getPageSectionContentPath(currentPage.id, section.id))
     }
 
     if (isLoading) {
@@ -315,6 +360,7 @@ export function EditPagePage() {
                     >
                         Páginas
                     </Link>
+
                     <span>/</span>
                     <span>Editar</span>
                 </div>
@@ -348,6 +394,7 @@ export function EditPagePage() {
                         >
                             Páginas
                         </Link>
+
                         <span>/</span>
                         <span>Editar</span>
                     </div>
@@ -389,7 +436,7 @@ export function EditPagePage() {
                 sections={sections}
                 search={sectionsSearch}
                 onSearchChange={setSectionsSearch}
-                onAdd={() => setIsTemplatePickerOpen(true)}
+                onAdd={openSectionPicker}
                 onEdit={handleEditSection}
                 onReorder={sectionsSearch.trim() ? undefined : handleSectionsReorder}
                 onDelete={handleDeleteSection}
@@ -397,12 +444,14 @@ export function EditPagePage() {
                 emptyDescription="Agrega una sección para comenzar a construir esta página."
             />
 
-            <SectionTemplatePickerModal
-                isOpen={isTemplatePickerOpen}
-                displayTypes={displayTypes}
-                isLoading={isDisplayTypesLoading}
-                onClose={() => setIsTemplatePickerOpen(false)}
-                onSelectDisplayType={handleCreateSection}
+            <SectionPickerModal
+                isOpen={isSectionPickerOpen}
+                sections={sectionsCatalog}
+                assignedSectionIds={pageSections.map((section) => section.id)}
+                isLoading={isSectionsCatalogLoading}
+                isSubmitting={isAssigningSection}
+                onClose={() => setIsSectionPickerOpen(false)}
+                onSelectSection={handleAssignExistingSection}
             />
         </div>
     )

@@ -16,7 +16,9 @@ interface SectionParametersPanelProps {
     onCancel: () => void
 }
 
-function isLocalizedValue(value: SectionContentValue | undefined): value is LocalizedTextValue {
+function isLocalizedValue(
+    value: SectionContentValue | undefined,
+): value is LocalizedTextValue {
     return Boolean(value) && typeof value === "object" && "es" in value
 }
 
@@ -24,7 +26,9 @@ function getStringValue(value: SectionContentValue | undefined) {
     return typeof value === "string" ? value : ""
 }
 
-function getLocalizedValue(value: SectionContentValue | undefined): LocalizedTextValue {
+function getLocalizedValue(
+    value: SectionContentValue | undefined,
+): LocalizedTextValue {
     if (isLocalizedValue(value)) {
         return value
     }
@@ -32,15 +36,13 @@ function getLocalizedValue(value: SectionContentValue | undefined): LocalizedTex
     return {
         es: "",
         en: "",
-        
     }
 }
 
 function getInputLabel(language: keyof LocalizedTextValue) {
     const labels: Record<keyof LocalizedTextValue, string> = {
-        es: "Contenido (Español)",
-        en: "Contenido (Inglés)",
-        
+        es: "Contenido en español",
+        en: "Contenido en inglés",
     }
 
     return labels[language]
@@ -52,7 +54,9 @@ export function SectionParametersPanel({
     onSave,
     onCancel,
 }: SectionParametersPanelProps) {
-    const [content, setContent] = useState<SectionContent>(section.content)
+    const [content, setContent] = useState<SectionContent>(() => ({
+        ...(section.sectionContent ?? {}),
+    }))
 
     function updateSimpleValue(parameterId: string, value: string) {
         setContent((currentContent) => ({
@@ -66,15 +70,17 @@ export function SectionParametersPanel({
         language: keyof LocalizedTextValue,
         value: string,
     ) {
-        const currentValue = getLocalizedValue(content[parameterId])
+        setContent((currentContent) => {
+            const currentValue = getLocalizedValue(currentContent[parameterId])
 
-        setContent((currentContent) => ({
-            ...currentContent,
-            [parameterId]: {
-                ...currentValue,
-                [language]: value,
-            },
-        }))
+            return {
+                ...currentContent,
+                [parameterId]: {
+                    ...currentValue,
+                    [language]: value,
+                },
+            }
+        })
     }
 
     function handleImageChange(parameterId: string, file: File | null) {
@@ -92,7 +98,10 @@ export function SectionParametersPanel({
         reader.readAsDataURL(file)
     }
 
-    function renderLocalizedField(parameter: SectionParameterDefinition, index: number) {
+    function renderLocalizedField(
+        parameter: SectionParameterDefinition,
+        index: number,
+    ) {
         const value = getLocalizedValue(content[parameter.id])
         const isTextarea = parameter.type === "textarea"
 
@@ -108,8 +117,8 @@ export function SectionParametersPanel({
                     ) : null}
                 </h4>
 
-                <div className="grid gap-4 lg:grid-cols-3">
-                    {(["es", "en", "qu"] as (keyof LocalizedTextValue)[]).map(
+                <div className="grid gap-4 lg:grid-cols-2">
+                    {(["es", "en"] as (keyof LocalizedTextValue)[]).map(
                         (language) => (
                             <label key={language} className="block">
                                 <span className="text-xs font-bold text-alquimia-black">
@@ -156,7 +165,10 @@ export function SectionParametersPanel({
         )
     }
 
-    function renderSimpleField(parameter: SectionParameterDefinition, index: number) {
+    function renderSimpleField(
+        parameter: SectionParameterDefinition,
+        index: number,
+    ) {
         const value = getStringValue(content[parameter.id])
 
         if (parameter.type === "image") {
@@ -209,6 +221,43 @@ export function SectionParametersPanel({
                             )}
                         </div>
                     </div>
+
+                    {parameter.helperText ? (
+                        <p className="mt-3 text-xs font-semibold text-alquimia-muted">
+                            {parameter.helperText}
+                        </p>
+                    ) : null}
+                </div>
+            )
+        }
+
+        if (parameter.type === "textarea") {
+            return (
+                <div
+                    key={parameter.id}
+                    className="rounded-2xl border border-alquimia-border bg-alquimia-white p-5"
+                >
+                    <h4 className="mb-4 text-sm font-bold text-alquimia-black">
+                        {index + 1}. {parameter.label}
+                        {parameter.required ? (
+                            <span className="text-alquimia-danger"> *</span>
+                        ) : null}
+                    </h4>
+
+                    <textarea
+                        value={value}
+                        onChange={(event) =>
+                            updateSimpleValue(parameter.id, event.target.value)
+                        }
+                        rows={4}
+                        className="w-full rounded-xl border border-alquimia-border bg-alquimia-cream/25 px-3 py-3 text-sm font-bold text-alquimia-black outline-none transition placeholder:font-semibold placeholder:text-alquimia-muted focus:border-alquimia-gold focus:bg-alquimia-white"
+                    />
+
+                    {parameter.helperText ? (
+                        <p className="mt-3 text-xs font-semibold text-alquimia-muted">
+                            {parameter.helperText}
+                        </p>
+                    ) : null}
                 </div>
             )
         }
@@ -227,10 +276,18 @@ export function SectionParametersPanel({
 
                 <input
                     value={value}
-                    onChange={(event) => updateSimpleValue(parameter.id, event.target.value)}
+                    onChange={(event) =>
+                        updateSimpleValue(parameter.id, event.target.value)
+                    }
                     className="h-11 w-full rounded-xl border border-alquimia-border bg-alquimia-cream/25 px-3 text-sm font-bold text-alquimia-black outline-none transition placeholder:font-semibold placeholder:text-alquimia-muted focus:border-alquimia-gold focus:bg-alquimia-white"
                     placeholder={parameter.type === "url" ? "https://..." : ""}
                 />
+
+                {parameter.helperText ? (
+                    <p className="mt-3 text-xs font-semibold text-alquimia-muted">
+                        {parameter.helperText}
+                    </p>
+                ) : null}
             </div>
         )
     }
@@ -262,17 +319,23 @@ export function SectionParametersPanel({
                 </button>
             </div>
 
-            <div className="space-y-5 bg-alquimia-cream/25 p-5">
-                {template.parameters.map((parameter, index) => {
-                    if (parameter.localized) {
-                        return renderLocalizedField(parameter, index)
-                    }
-
-                    return renderSimpleField(parameter, index)
-                })}
+            <div className="space-y-4 bg-alquimia-cream/20 p-5">
+                {template.parameters.length > 0 ? (
+                    template.parameters.map((parameter, index) =>
+                        parameter.localized
+                            ? renderLocalizedField(parameter, index)
+                            : renderSimpleField(parameter, index),
+                    )
+                ) : (
+                    <div className="rounded-2xl border border-dashed border-alquimia-border bg-alquimia-white p-8 text-center">
+                        <p className="text-sm font-bold text-alquimia-black">
+                            Este template no tiene parámetros configurados.
+                        </p>
+                    </div>
+                )}
             </div>
 
-            <div className="flex flex-col-reverse gap-3 border-t border-alquimia-border px-5 py-5 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-3 border-t border-alquimia-border bg-alquimia-white px-5 py-4 sm:flex-row sm:justify-end">
                 <button
                     type="button"
                     onClick={onCancel}

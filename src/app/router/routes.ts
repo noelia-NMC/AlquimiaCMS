@@ -26,6 +26,16 @@ export const APP_ROUTES = {
     pagesBuilder: "/pages/:id/builder",
     pagesSectionContent: "/pages/:pageId/sections/:sectionId/content",
 
+    sections: "/sections",
+    sectionsCreate: "/sections/create",
+    sectionsEdit: "/sections/:id/edit",
+
+    cards: "/cards",
+    cardsCreate: "/cards/create",
+    cardsEdit: "/cards/:id/edit",
+
+    typeGroups: "/type-groups",
+
     appDashboard: "/app/dashboard",
     appOrders: "/app/orders",
     appLoyalty: "/app/loyalty",

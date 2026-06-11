@@ -11,8 +11,24 @@ interface CmsSidebarProps {
     onClose: () => void
 }
 
-function isParentActive(pathname: string, paths: string[]) {
+type NavigationItem = (typeof navigationSections)[number]["items"][number]
+
+function isParentActive(pathname: string, paths: readonly string[]) {
     return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+}
+
+function getChildren(item: NavigationItem) {
+    return "children" in item ? item.children : undefined
+}
+
+function getItemPath(item: NavigationItem) {
+    if ("to" in item && item.to) {
+        return item.to
+    }
+
+    const children = getChildren(item)
+
+    return children?.[0]?.to ?? APP_ROUTES.dashboard
 }
 
 export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
@@ -47,10 +63,15 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                         <div className="mt-2 space-y-1">
                             {section.items.map((item) => {
                                 const Icon = item.icon
-                                const hasChildren = Boolean(item.children?.length)
-                                const childPaths = item.children?.map((child) => child.to) ?? []
-                                const activeByChildren = isParentActive(location.pathname, childPaths)
+                                const children = getChildren(item)
+                                const hasChildren = Boolean(children?.length)
+                                const childPaths = children?.map((child) => child.to) ?? []
+                                const activeByChildren = isParentActive(
+                                    location.pathname,
+                                    childPaths,
+                                )
                                 const isLogout = item.label === "Cerrar sesión"
+                                const itemPath = getItemPath(item)
 
                                 if (isLogout) {
                                     return (
@@ -61,16 +82,21 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                             className="flex h-9 w-full items-center gap-3 rounded-md px-2 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
                                         >
                                             <Icon size={16} strokeWidth={1.8} />
-                                            <span className="truncate">{item.label}</span>
+                                            <span className="truncate">
+                                                {item.label}
+                                            </span>
                                         </button>
                                     )
                                 }
 
                                 if (hasChildren) {
                                     return (
-                                        <div key={item.label} className="group relative">
+                                        <div
+                                            key={item.label}
+                                            className="group relative"
+                                        >
                                             <NavLink
-                                                to={item.to ?? item.children?.[0]?.to ?? APP_ROUTES.dashboard}
+                                                to={itemPath}
                                                 onClick={onClose}
                                                 className={({ isActive }) =>
                                                     cn(
@@ -82,17 +108,25 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                                 }
                                             >
                                                 <span className="flex min-w-0 items-center gap-3">
-                                                    <Icon size={16} strokeWidth={1.8} />
-                                                    <span className="truncate">{item.label}</span>
+                                                    <Icon
+                                                        size={16}
+                                                        strokeWidth={1.8}
+                                                    />
+                                                    <span className="truncate">
+                                                        {item.label}
+                                                    </span>
                                                 </span>
 
-                                                <ChevronRight size={14} strokeWidth={1.8} />
+                                                <ChevronRight
+                                                    size={14}
+                                                    strokeWidth={1.8}
+                                                />
                                             </NavLink>
 
                                             <div className="invisible absolute left-[calc(100%+16px)] top-0 z-50 min-w-54.5 -translate-x-1 border border-alquimia-border bg-alquimia-white py-2 opacity-0 shadow-xl transition-all duration-200 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100">
                                                 <div className="absolute -left-4 top-0 h-full w-4" />
 
-                                                {item.children?.map((child) => (
+                                                {children?.map((child) => (
                                                     <NavLink
                                                         key={child.to}
                                                         to={child.to}
@@ -106,7 +140,9 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                                             )
                                                         }
                                                     >
-                                                        <span className="text-[15px] leading-none">↳</span>
+                                                        <span className="text-[15px] leading-none">
+                                                            ↳
+                                                        </span>
                                                         <span>{child.label}</span>
                                                     </NavLink>
                                                 ))}
@@ -117,8 +153,8 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
 
                                 return (
                                     <NavLink
-                                        key={item.to}
-                                        to={item.to ?? APP_ROUTES.dashboard}
+                                        key={itemPath}
+                                        to={itemPath}
                                         onClick={onClose}
                                         className={({ isActive }) =>
                                             cn(
@@ -130,7 +166,9 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                         }
                                     >
                                         <Icon size={16} strokeWidth={1.8} />
-                                        <span className="truncate">{item.label}</span>
+                                        <span className="truncate">
+                                            {item.label}
+                                        </span>
                                     </NavLink>
                                 )
                             })}

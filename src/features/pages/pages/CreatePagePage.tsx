@@ -32,6 +32,8 @@ export function CreatePagePage() {
 
     async function loadStatuses() {
         try {
+            setErrorMessage("")
+
             const statuses = await getPageStatuses()
 
             setStatusOptions(statuses)
@@ -72,7 +74,7 @@ export function CreatePagePage() {
                 description: values.description.trim(),
                 typeLevel: "ONE_LEVEL",
                 images: [],
-                links: [],
+                actions: [],
             })
 
             navigate(APP_ROUTES.pagesEdit.replace(":id", newPage.id))
@@ -102,6 +104,11 @@ export function CreatePagePage() {
                     <h1 className="text-3xl font-bold tracking-tight text-alquimia-black">
                         Crear Página
                     </h1>
+
+                    <p className="mt-2 max-w-2xl text-sm font-semibold leading-6 text-alquimia-black">
+                        Primero crea la página base. Después podrás asignarle secciones
+                        existentes o crear nuevas secciones desde el módulo Sections.
+                    </p>
                 </div>
             </section>
 
@@ -127,7 +134,7 @@ export function CreatePagePage() {
                 onSearchChange={setSectionsSearch}
                 showSearch={false}
                 emptyTitle="La página todavía no tiene secciones"
-                emptyDescription="Guarda la página para comenzar a organizar sus secciones."
+                emptyDescription="Guarda la página para poder asignar secciones."
             />
         </div>
     )

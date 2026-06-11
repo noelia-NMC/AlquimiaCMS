@@ -30,6 +30,16 @@ import { EditPagePage } from "../../features/pages/pages/EditPagePage"
 import { PageBuilderPage } from "../../features/pages/pages/PageBuilderPage"
 import { SectionContentPage } from "../../features/pages/pages/SectionContentPage"
 
+import { SectionsPage } from "../../features/sections/pages/SectionsPage"
+import { CreateSectionPage } from "../../features/sections/pages/CreateSectionPage"
+import { EditSectionPage } from "../../features/sections/pages/EditSectionPage"
+
+import { CardsPage } from "../../features/cards/pages/CardsPage"
+import { CreateCardPage } from "../../features/cards/pages/CreateCardPage"
+import { EditCardPage } from "../../features/cards/pages/EditCardPage"
+
+import { TypeGroupsPage } from "../../features/typeGroups/pages/TypeGroupsPage"
+
 import { WebsiteInformationPage } from "../../features/pages-content/pages/WebsiteInformationPage"
 import { WebsiteBaristasPage } from "../../features/pages-content/pages/WebsiteBaristasPage"
 import { WebsiteExperiencesPage } from "../../features/pages-content/pages/WebsiteExperiencesPage"
@@ -163,6 +173,34 @@ const router = createBrowserRouter([
             {
                 path: "pages/:pageId/sections/:sectionId/content",
                 element: <SectionContentPage />,
+            },
+            {
+                path: "sections",
+                element: <SectionsPage />,
+            },
+            {
+                path: "sections/create",
+                element: <CreateSectionPage />,
+            },
+            {
+                path: "sections/:id/edit",
+                element: <EditSectionPage />,
+            },
+            {
+                path: "cards",
+                element: <CardsPage />,
+            },
+            {
+                path: "cards/create",
+                element: <CreateCardPage />,
+            },
+            {
+                path: "cards/:id/edit",
+                element: <EditCardPage />,
+            },
+            {
+                path: "type-groups",
+                element: <TypeGroupsPage />,
             },
             {
                 path: "app/dashboard",

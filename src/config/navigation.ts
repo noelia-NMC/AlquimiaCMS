@@ -1,90 +1,56 @@
 import {
     Bell,
-    BookOpen,
     Building2,
-    DollarSign,
     FileText,
-    Gauge,
-    Gift,
-    Info,
+    FlaskConical,
+    Grid3X3,
+    Layers3,
     LayoutDashboard,
     LogOut,
     Package,
-    ShoppingCart,
+    ShoppingBag,
     Star,
     Users,
+    WalletCards,
 } from "lucide-react"
 import { APP_ROUTES } from "../app/router/routes"
 
-export interface NavigationChildItem {
-    label: string
-    to: string
-}
-
-export interface NavigationItem {
-    label: string
-    to?: string
-    icon: typeof LayoutDashboard
-    children?: NavigationChildItem[]
-}
-
-export interface NavigationSection {
-    title: string
-    items: NavigationItem[]
-}
-
-export const navigationSections: NavigationSection[] = [
+export const navigationSections = [
     {
         title: "Página web",
         items: [
             {
                 label: "Dashboard",
-                to: APP_ROUTES.dashboard,
                 icon: LayoutDashboard,
+                to: APP_ROUTES.dashboard,
             },
             {
                 label: "Páginas",
-                to: APP_ROUTES.pages,
                 icon: FileText,
+                to: APP_ROUTES.pages,
             },
             {
-                label: "Información general",
-                to: APP_ROUTES.websiteInformation,
-                icon: Info,
-                children: [
-                    {
-                        label: "Baristas",
-                        to: APP_ROUTES.websiteBaristas,
-                    },
-                    {
-                        label: "Experiencias",
-                        to: APP_ROUTES.websiteExperiences,
-                    },
-                    {
-                        label: "Hitos",
-                        to: APP_ROUTES.websiteMilestones,
-                    },
-                    {
-                        label: "Prensa",
-                        to: APP_ROUTES.websitePress,
-                    },
-                    {
-                        label: "Contacto",
-                        to: APP_ROUTES.websiteContact,
-                    },
-                    {
-                        label: "Galería",
-                        to: APP_ROUTES.websiteGallery,
-                    },
-                ],
+                label: "Secciones",
+                icon: Layers3,
+                to: APP_ROUTES.sections,
+            },
+            {
+                label: "Cards",
+                icon: Grid3X3,
+                to: APP_ROUTES.cards,
+            },
+            {
+                label: "Type Groups",
+                icon: Layers3,
+                to: APP_ROUTES.typeGroups,
             },
             {
                 label: "Productos",
-                to: APP_ROUTES.websiteProducts,
                 icon: Package,
+                to: APP_ROUTES.websiteProducts,
                 children: [
                     {
-                        label: "Cafés",
+                        label: "Coffees",
                         to: APP_ROUTES.websiteProductCoffees,
                     },
                     {
@@ -95,18 +61,13 @@ export const navigationSections: NavigationSection[] = [
             },
             {
                 label: "Productores",
-                to: APP_ROUTES.websiteProducers,
                 icon: Users,
+                to: APP_ROUTES.websiteProducers,
             },
             {
                 label: "Suscripción",
+                icon: WalletCards,
                 to: APP_ROUTES.websiteSubscription,
-                icon: DollarSign,
-            },
-            {
-                label: "Cursos",
-                to: APP_ROUTES.websiteCourses,
-                icon: BookOpen,
             },
         ],
     },
@@ -115,33 +76,33 @@ export const navigationSections: NavigationSection[] = [
         items: [
             {
                 label: "Dashboard",
+                icon: LayoutDashboard,
                 to: APP_ROUTES.appDashboard,
-                icon: Gauge,
             },
             {
                 label: "Pedidos",
+                icon: ShoppingBag,
                 to: APP_ROUTES.appOrders,
-                icon: ShoppingCart,
             },
             {
                 label: "Loyalty",
-                to: APP_ROUTES.appLoyalty,
                 icon: Star,
+                to: APP_ROUTES.appLoyalty,
             },
             {
                 label: "Clientes",
-                to: APP_ROUTES.appCustomers,
                 icon: Users,
+                to: APP_ROUTES.appCustomers,
             },
             {
                 label: "Empresas",
-                to: APP_ROUTES.appCompanies,
                 icon: Building2,
+                to: APP_ROUTES.appCompanies,
             },
             {
                 label: "Notificaciones",
-                to: APP_ROUTES.appNotifications,
                 icon: Bell,
+                to: APP_ROUTES.appNotifications,
             },
         ],
     },
@@ -150,18 +111,19 @@ export const navigationSections: NavigationSection[] = [
         items: [
             {
                 label: "Usuarios",
-                to: APP_ROUTES.users,
                 icon: Users,
+                to: APP_ROUTES.users,
             },
             {
                 label: "The Alchemist",
+                icon: FlaskConical,
                 to: APP_ROUTES.theAlchemist,
-                icon: Gift,
             },
             {
                 label: "Cerrar sesión",
                 icon: LogOut,
+                to: APP_ROUTES.login,
             },
         ],
     },
-]
+] as const

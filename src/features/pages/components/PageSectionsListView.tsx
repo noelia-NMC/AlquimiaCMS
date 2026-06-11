@@ -109,7 +109,7 @@ export function PageSectionsListView({
                     </h2>
 
                     <p className="mt-1 text-sm font-semibold text-alquimia-black">
-                        Organiza y edita las secciones visibles de esta página.
+                        Organiza las secciones asignadas a esta página.
                     </p>
                 </div>
 
@@ -120,7 +120,7 @@ export function PageSectionsListView({
                         className="inline-flex h-11 items-center justify-center rounded-xl bg-alquimia-black px-5 text-sm font-bold text-alquimia-white shadow-sm transition hover:bg-alquimia-black/90"
                     >
                         <Plus className="mr-2 h-4 w-4" />
-                        Agregar sección
+                        Asignar sección
                     </button>
                 ) : null}
             </div>
@@ -142,7 +142,7 @@ export function PageSectionsListView({
 
             {sections.length > 0 ? (
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[820px] border-collapse text-left">
+                    <table className="w-full min-w-[860px] border-collapse text-left">
                         <thead>
                             <tr className="border-b border-alquimia-border bg-alquimia-cream/25">
                                 <th className="px-5 py-4 text-xs font-bold text-alquimia-black">
@@ -158,7 +158,7 @@ export function PageSectionsListView({
                                 </th>
 
                                 <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
-                                    Cards
+                                    Contenido
                                 </th>
 
                                 <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
@@ -202,8 +202,14 @@ export function PageSectionsListView({
                                             </div>
                                         </td>
 
-                                        <td className="px-4 py-4 text-sm font-bold text-alquimia-black">
-                                            {section.name}
+                                        <td className="px-4 py-4">
+                                            <p className="text-sm font-bold text-alquimia-black">
+                                                {section.name}
+                                            </p>
+
+                                            <p className="mt-1 text-xs font-semibold text-alquimia-muted">
+                                                {section.typeLevel}
+                                            </p>
                                         </td>
 
                                         <td className="px-4 py-4 text-sm font-semibold text-alquimia-black">
@@ -211,7 +217,9 @@ export function PageSectionsListView({
                                         </td>
 
                                         <td className="px-4 py-4 text-sm font-bold text-alquimia-black">
-                                            {section.cards.length}
+                                            Cards: {section.cards.length} · Media:{" "}
+                                            {section.images.length} · Actions:{" "}
+                                            {section.actions.length}
                                         </td>
 
                                         <td className="px-4 py-4">
@@ -227,7 +235,7 @@ export function PageSectionsListView({
                                                         className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-black transition hover:text-alquimia-gold"
                                                     >
                                                         <Pencil className="h-3.5 w-3.5" />
-                                                        Editar
+                                                        Editar sección
                                                     </button>
                                                 ) : null}
 
@@ -240,7 +248,7 @@ export function PageSectionsListView({
                                                         className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-danger transition hover:brightness-90"
                                                     >
                                                         <Trash2 className="h-3.5 w-3.5" />
-                                                        Eliminar
+                                                        Quitar
                                                     </button>
                                                 ) : null}
                                             </div>
@@ -266,7 +274,7 @@ export function PageSectionsListView({
             <DeleteConfirmationModal
                 isOpen={Boolean(sectionToDelete)}
                 title="Quitar sección"
-                description={`Esta acción quitará la sección "${sectionToDelete?.name ?? ""}" de esta página.`}
+                description={`Esta acción quitará la sección "${sectionToDelete?.name ?? ""}" de esta página. La sección no se eliminará del sistema, solo se desvinculará de la página.`}
                 confirmLabel="Quitar sección"
                 cancelLabel="Cancelar"
                 onConfirm={handleConfirmDelete}
