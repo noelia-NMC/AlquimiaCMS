@@ -16,6 +16,20 @@ export interface ApiResponse<T> {
 
 export type ApiMaybeResponse<T> = ApiResponse<T> | T
 
+export interface CardTextValue {
+    title?: string | null
+    subtitle?: string | null
+    summary?: string | null
+    content?: string | null
+}
+
+export interface CardTexts {
+    default?: CardTextValue
+    es?: CardTextValue
+    en?: CardTextValue
+    [languageCode: string]: CardTextValue | undefined
+}
+
 export interface ApiTranslation {
     id?: string
     languageCode?: string
@@ -23,6 +37,7 @@ export interface ApiTranslation {
     languageName?: string
     title?: string
     subtitle?: string
+    summary?: string
     content?: string
     label?: string
     actionId?: string
@@ -31,39 +46,26 @@ export interface ApiTranslation {
 
 export interface ApiBuilderMedia {
     id?: string
-    url?: string
-    altText?: string
-    caption?: string
-    imageRole?: string
-    imageRoleId?: string
+    url?: string | null
+    altText?: string | null
+    caption?: string | null
+    imageRole?: string | null
+    imageRoleId?: string | null
     displayOrder?: number | string | null
-    mediaType?: string
+    mediaType?: string | null
 }
 
 export interface ApiBuilderAction {
     id?: string
-    label?: string
-    url?: string
-    actionType?: string
-    actionTypeId?: string
-    linkType?: string
-    linkTypeId?: string
-    linkTarget?: string
-    linkTargetId?: string
+    label?: string | null
+    url?: string | null
+    actionType?: string | null
+    actionTypeId?: string | null
+    linkType?: string | null
+    linkTypeId?: string | null
+    linkTarget?: string | null
+    linkTargetId?: string | null
     displayOrder?: number | string | null
-}
-
-export interface CardTexts {
-    es?: {
-        title?: string
-        subtitle?: string
-        content?: string
-    }
-    en?: {
-        title?: string
-        subtitle?: string
-        content?: string
-    }
 }
 
 export interface ApiCardSection {
@@ -75,9 +77,10 @@ export interface ApiCardSection {
 
 export interface ApiBuilderCard {
     id?: string
-    title?: string
-    subtitle?: string
-    content?: string
+    title?: string | null
+    subtitle?: string | null
+    summary?: string | null
+    content?: string | null
     displayOrder?: number | string | null
     order?: number | string | null
     isVisible?: boolean
@@ -85,10 +88,10 @@ export interface ApiBuilderCard {
     color?: string | null
     background?: string | null
     texts?: CardTexts
-    images?: ApiBuilderMedia[]
-    actions?: ApiBuilderAction[]
-    links?: ApiBuilderAction[]
-    sections?: ApiCardSection[]
+    images?: ApiBuilderMedia[] | ApiBuilderMedia
+    actions?: ApiBuilderAction[] | ApiBuilderAction
+    links?: ApiBuilderAction[] | ApiBuilderAction
+    sections?: ApiCardSection[] | ApiCardSection
 }
 
 export interface CommonTypeGroup {
@@ -139,13 +142,14 @@ export interface BuilderCard {
     id: string
     title: string
     subtitle: string
+    summary: string
     content: string
     displayOrder: number
     isVisible: boolean
     alignment: CardAlignmentValue
     color: string
     background: string
-    texts?: CardTexts
+    texts: CardTexts
     images: BuilderMedia[]
     actions: BuilderAction[]
     sections: CardSection[]

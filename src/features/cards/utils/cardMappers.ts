@@ -8,6 +8,8 @@ import type {
     BuilderCard,
     BuilderMedia,
     CardSection,
+    CardTextValue,
+    CardTexts,
 } from "../types/card.types"
 import {
     normalizeAlignment,
@@ -16,6 +18,63 @@ import {
     normalizeNumber,
     normalizeString,
 } from "./cardApiHelpers"
+
+function normalizeCardTextValue(value?: CardTextValue | null): CardTextValue {
+    return {
+        title: normalizeString(value?.title),
+        subtitle: normalizeString(value?.subtitle),
+        summary: normalizeString(value?.summary),
+        content: normalizeString(value?.content),
+    }
+}
+
+function normalizeCardTexts(texts?: CardTexts | null): CardTexts {
+    const normalizedTexts: CardTexts = {}
+
+    if (!texts) {
+        return normalizedTexts
+    }
+
+    Object.entries(texts).forEach(([languageCode, value]) => {
+        if (!value) {
+            return
+        }
+
+        normalizedTexts[languageCode] = normalizeCardTextValue(value)
+    })
+
+    return normalizedTexts
+}
+
+function getTextField(
+    texts: CardTexts,
+    languages: string[],
+    field: keyof CardTextValue,
+) {
+    for (const language of languages) {
+        const value = texts[language]?.[field]
+
+        if (typeof value === "string" && value.trim()) {
+            return value.trim()
+        }
+    }
+
+    return ""
+}
+
+function getBaseTextValue(
+    value: unknown,
+    texts: CardTexts,
+    field: keyof CardTextValue,
+) {
+    const normalizedValue = normalizeString(value).trim()
+
+    if (normalizedValue) {
+        return normalizedValue
+    }
+
+    return getTextField(texts, ["default", "en", "es"], field)
+}
 
 export function mapApiMedia(media: ApiBuilderMedia): BuilderMedia {
     const imageRole = normalizeString(media.imageRole ?? media.imageRoleId)
@@ -58,18 +117,20 @@ export function mapApiCardSection(section: ApiCardSection): CardSection {
 
 export function mapApiCard(card: ApiBuilderCard): BuilderCard {
     const actions = card.actions ?? card.links ?? []
+    const texts = normalizeCardTexts(card.texts)
 
     return {
         id: normalizeString(card.id),
-        title: normalizeString(card.title),
-        subtitle: normalizeString(card.subtitle),
-        content: normalizeString(card.content),
+        title: getBaseTextValue(card.title, texts, "title"),
+        subtitle: getBaseTextValue(card.subtitle, texts, "subtitle"),
+        summary: getBaseTextValue(card.summary, texts, "summary"),
+        content: getBaseTextValue(card.content, texts, "content"),
         displayOrder: normalizeNumber(card.displayOrder ?? card.order, 0),
         isVisible: normalizeBoolean(card.isVisible, true),
         alignment: normalizeAlignment(card.alignment),
         color: normalizeString(card.color),
         background: normalizeString(card.background),
-        texts: card.texts,
+        texts,
         images: normalizeArray<ApiBuilderMedia>(card.images)
             .map(mapApiMedia)
             .sort(

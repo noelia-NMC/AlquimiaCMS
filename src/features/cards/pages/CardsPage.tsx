@@ -8,6 +8,33 @@ import { deleteCard, getCards } from "../services/cardsService"
 import type { BuilderCard, CardFilter } from "../types/card.types"
 import { getErrorMessage } from "../utils/cardApiHelpers"
 
+function getCardSearchableText(card: BuilderCard) {
+    const textValues = [
+        card.title,
+        card.subtitle,
+        card.summary,
+        card.content,
+        card.alignment,
+        card.color,
+        card.background,
+    ]
+
+    Object.values(card.texts ?? {}).forEach((text) => {
+        if (!text) {
+            return
+        }
+
+        textValues.push(
+            text.title ?? "",
+            text.subtitle ?? "",
+            text.summary ?? "",
+            text.content ?? "",
+        )
+    })
+
+    return textValues.join(" ").toLowerCase()
+}
+
 export function CardsPage() {
     const [cards, setCards] = useState<BuilderCard[]>([])
     const [filter, setFilter] = useState<CardFilter>("visible")
@@ -44,15 +71,8 @@ export function CardsPage() {
                 (filter === "hidden" && !card.isVisible)
 
             const searchValue = search.trim().toLowerCase()
-
             const matchesSearch =
-                !searchValue ||
-                card.title.toLowerCase().includes(searchValue) ||
-                card.subtitle.toLowerCase().includes(searchValue) ||
-                card.content.toLowerCase().includes(searchValue) ||
-                card.texts?.es?.title?.toLowerCase().includes(searchValue) ||
-                card.texts?.es?.subtitle?.toLowerCase().includes(searchValue) ||
-                card.texts?.es?.content?.toLowerCase().includes(searchValue)
+                !searchValue || getCardSearchableText(card).includes(searchValue)
 
             return matchesFilter && matchesSearch
         })
