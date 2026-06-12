@@ -101,9 +101,14 @@ export function SectionBaseForm({
 
     function updateTitle(value: string) {
         if (contentLanguage === "en") {
+            const shouldMirrorToBase =
+                !values.title.trim() ||
+                values.title.trim() === values.titleEn.trim()
+
             onChange({
                 ...values,
                 titleEn: value,
+                title: shouldMirrorToBase ? value : values.title,
             })
 
             return
@@ -118,9 +123,14 @@ export function SectionBaseForm({
 
     function updateDescription(value: string) {
         if (contentLanguage === "en") {
+            const shouldMirrorToBase =
+                !values.description.trim() ||
+                values.description.trim() === values.descriptionEn.trim()
+
             onChange({
                 ...values,
                 descriptionEn: value,
+                description: shouldMirrorToBase ? value : values.description,
             })
 
             return
@@ -177,7 +187,6 @@ export function SectionBaseForm({
                     <label className="block">
                         <span className="mb-2 block text-xs font-bold text-alquimia-black">
                             Tipo visual
-                            <span className="text-alquimia-danger">*</span>
                         </span>
 
                         <span className="relative block">
@@ -217,9 +226,9 @@ export function SectionBaseForm({
                             </p>
 
                             <p className="mt-1 text-sm font-semibold text-alquimia-black">
-                                Solo se muestra el idioma seleccionado. En español se
-                                guarda como contenido principal; en inglés se guarda
-                                dentro de texts.en.
+                                El contenido principal siempre se guarda en title y
+                                description. Además se sincroniza con texts.default,
+                                texts.es o texts.en según corresponda.
                             </p>
                         </div>
 

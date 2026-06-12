@@ -19,11 +19,11 @@ export interface ApiTranslation {
     languageCode?: string
     language?: string
     languageName?: string
-    title?: string
-    subtitle?: string
-    content?: string
-    description?: string
-    label?: string
+    title?: string | null
+    subtitle?: string | null
+    content?: string | null
+    description?: string | null
+    label?: string | null
     actionId?: string
     cardId?: string
     sectionId?: string
@@ -31,84 +31,85 @@ export interface ApiTranslation {
 
 export interface ApiBuilderMedia {
     id?: string
-    url?: string
-    altText?: string
-    caption?: string
-    imageRole?: string
-    imageRoleId?: string
+    url?: string | null
+    altText?: string | null
+    caption?: string | null
+    imageRole?: string | null
+    imageRoleId?: string | null
     displayOrder?: number | string | null
-    mediaType?: string
+    mediaType?: string | null
 }
 
 export interface ApiBuilderAction {
     id?: string
-    label?: string
-    url?: string
-    actionType?: string
-    actionTypeId?: string
-    linkType?: string
-    linkTypeId?: string
-    linkTarget?: string
-    linkTargetId?: string
+    label?: string | null
+    url?: string | null
+    actionType?: string | null
+    actionTypeId?: string | null
+    linkType?: string | null
+    linkTypeId?: string | null
+    linkTarget?: string | null
+    linkTargetId?: string | null
     displayOrder?: number | string | null
 }
 
+export interface BuilderCardTextValue {
+    title?: string | null
+    subtitle?: string | null
+    content?: string | null
+}
+
 export interface BuilderCardTexts {
-    es?: {
-        title?: string
-        subtitle?: string
-        content?: string
-    }
-    en?: {
-        title?: string
-        subtitle?: string
-        content?: string
-    }
+    default?: BuilderCardTextValue
+    es?: BuilderCardTextValue
+    en?: BuilderCardTextValue
+    [languageCode: string]: BuilderCardTextValue | undefined
+}
+
+export interface BuilderSectionTextValue {
+    title?: string | null
+    description?: string | null
 }
 
 export interface BuilderSectionTexts {
-    es?: {
-        title?: string
-        description?: string
-    }
-    en?: {
-        title?: string
-        description?: string
-    }
+    default?: BuilderSectionTextValue
+    es?: BuilderSectionTextValue
+    en?: BuilderSectionTextValue
+    [languageCode: string]: BuilderSectionTextValue | undefined
 }
 
 export interface ApiBuilderCard {
     id?: string
-    title?: string
-    subtitle?: string
-    content?: string
+    title?: string | null
+    subtitle?: string | null
+    content?: string | null
     displayOrder?: number | string | null
     order?: number | string | null
     isVisible?: boolean
     texts?: BuilderCardTexts
-    images?: ApiBuilderMedia[]
-    actions?: ApiBuilderAction[]
-    links?: ApiBuilderAction[]
+    images?: ApiBuilderMedia[] | ApiBuilderMedia
+    actions?: ApiBuilderAction[] | ApiBuilderAction
+    links?: ApiBuilderAction[] | ApiBuilderAction
 }
 
 export interface ApiBuilderSection {
     id?: string
-    name?: string
-    title?: string
-    description?: string
-    pageId?: string
-    pageName?: string
-    displayType?: string
-    displayTypeId?: string
+    name?: string | null
+    title?: string | null
+    description?: string | null
+    pageId?: string | null
+    pageName?: string | null
+    displayType?: string | null
+    displayTypeId?: string | null
     displayOrder?: number | string | null
     order?: number | string | null
     isVisible?: boolean
-    typeLevel?: string
+    typeLevel?: string | null
     texts?: BuilderSectionTexts
-    cards?: ApiBuilderCard[]
-    images?: ApiBuilderMedia[]
-    actions?: ApiBuilderAction[]
-    links?: ApiBuilderAction[]
+    cards?: ApiBuilderCard[] | ApiBuilderCard
+    images?: ApiBuilderMedia[] | ApiBuilderMedia
+    actions?: ApiBuilderAction[] | ApiBuilderAction
+    links?: ApiBuilderAction[] | ApiBuilderAction
 }
 
 export interface ApiBuilderPage {
@@ -119,10 +120,10 @@ export interface ApiBuilderPage {
     description?: string
     status?: string
     typeLevel?: string
-    sections?: ApiBuilderSection[]
-    images?: ApiBuilderMedia[]
-    actions?: ApiBuilderAction[]
-    links?: ApiBuilderAction[]
+    sections?: ApiBuilderSection[] | ApiBuilderSection
+    images?: ApiBuilderMedia[] | ApiBuilderMedia
+    actions?: ApiBuilderAction[] | ApiBuilderAction
+    links?: ApiBuilderAction[] | ApiBuilderAction
 }
 
 export interface CommonTypeGroup {
@@ -145,7 +146,6 @@ export interface SectionPageOption {
     title?: string
     status?: string
 }
-
 
 export interface BuilderMedia {
     id: string
@@ -178,7 +178,7 @@ export interface BuilderCard {
     content: string
     displayOrder: number
     isVisible: boolean
-    texts?: BuilderCardTexts
+    texts: BuilderCardTexts
     images: BuilderMedia[]
     actions: BuilderAction[]
 }

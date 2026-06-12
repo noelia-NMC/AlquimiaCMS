@@ -2,6 +2,7 @@ import { Save } from "lucide-react"
 import { useEffect, useState } from "react"
 import { updatePageSectionContent } from "../services/pageSectionContentService"
 import type {
+    BuilderTexts,
     CommonTypeOption,
     PageSection,
     PageTypeLevel,
@@ -41,21 +42,88 @@ function resolveDisplayTypeId(
     )
 }
 
+function getTextValue(value?: string | null) {
+    return typeof value === "string" ? value.trim() : ""
+}
+
+function getSectionTitle(section: PageSection) {
+    return (
+        getTextValue(section.title) ||
+        getTextValue(section.texts?.default?.title) ||
+        getTextValue(section.texts?.es?.title) ||
+        getTextValue(section.texts?.en?.title)
+    )
+}
+
+function getSectionDescription(section: PageSection) {
+    return (
+        getTextValue(section.description) ||
+        getTextValue(section.texts?.default?.description) ||
+        getTextValue(section.texts?.es?.description) ||
+        getTextValue(section.texts?.en?.description)
+    )
+}
+
 function createFormValues(
     section: PageSection,
     displayTypes: CommonTypeOption[],
 ): SectionBaseContentFormValues {
+    const baseTitle = getSectionTitle(section)
+    const baseDescription = getSectionDescription(section)
+
     return {
         name: section.name,
-        title: section.title,
-        description: section.description,
-        titleEn: section.texts?.en?.title ?? "",
-        descriptionEn: section.texts?.en?.description ?? "",
+        title: getTextValue(section.texts?.es?.title) || baseTitle,
+        description:
+            getTextValue(section.texts?.es?.description) || baseDescription,
+        titleEn: getTextValue(section.texts?.en?.title),
+        descriptionEn: getTextValue(section.texts?.en?.description),
         displayTypeId: resolveDisplayTypeId(section, displayTypes),
         displayOrder: section.order,
         isVisible: section.isVisible,
         typeLevel: section.typeLevel,
     }
+}
+
+function createNextTexts(
+    section: PageSection,
+    values: SectionBaseContentFormValues,
+    language: SectionLanguage,
+    nextTitle: string,
+    nextDescription: string,
+): BuilderTexts {
+    const currentTexts: BuilderTexts = {
+        ...section.texts,
+    }
+
+    const spanishTitle = values.title.trim()
+    const spanishDescription = values.description.trim()
+    const englishTitle = values.titleEn.trim()
+    const englishDescription = values.descriptionEn.trim()
+
+    currentTexts.default = {
+        ...currentTexts.default,
+        title: nextTitle,
+        description: nextDescription,
+    }
+
+    if (language === "es" || spanishTitle || spanishDescription) {
+        currentTexts.es = {
+            ...currentTexts.es,
+            title: spanishTitle,
+            description: spanishDescription,
+        }
+    }
+
+    if (language === "en" || englishTitle || englishDescription) {
+        currentTexts.en = {
+            ...currentTexts.en,
+            title: englishTitle,
+            description: englishDescription,
+        }
+    }
+
+    return currentTexts
 }
 
 function renderDisplayTypeOptions(displayTypes: CommonTypeOption[]) {
@@ -122,23 +190,33 @@ export function PageSectionBaseContentPanel({
         try {
             setIsSaving(true)
 
-            const nextTexts = {
-                ...section.texts,
-            }
+            const spanishTitle = values.title.trim()
+            const spanishDescription = values.description.trim()
+            const englishTitle = values.titleEn.trim()
+            const englishDescription = values.descriptionEn.trim()
 
-            let nextTitle = section.title
-            let nextDescription = section.description
+            const currentRootTitle = getSectionTitle(section)
+            const currentRootDescription = getSectionDescription(section)
 
-            if (language === "es") {
-                nextTitle = values.title.trim()
-                nextDescription = values.description.trim()
-            } else {
-                nextTexts.en = {
-                    ...nextTexts.en,
-                    title: values.titleEn.trim(),
-                    description: values.descriptionEn.trim(),
-                }
-            }
+            const nextTitle =
+                language === "es"
+                    ? spanishTitle
+                    : currentRootTitle || spanishTitle || englishTitle
+
+            const nextDescription =
+                language === "es"
+                    ? spanishDescription
+                    : currentRootDescription ||
+                      spanishDescription ||
+                      englishDescription
+
+            const nextTexts = createNextTexts(
+                section,
+                values,
+                language,
+                nextTitle,
+                nextDescription,
+            )
 
             await updatePageSectionContent(section, {
                 name: values.name.trim(),
@@ -198,7 +276,6 @@ export function PageSectionBaseContentPanel({
                     <label className="block">
                         <span className="mb-2 block text-xs font-bold text-alquimia-black">
                             Tipo visual
-                            <span className="text-alquimia-danger">*</span>
                         </span>
 
                         <select
@@ -226,9 +303,9 @@ export function PageSectionBaseContentPanel({
                             </p>
 
                             <p className="mt-2 text-sm font-semibold leading-6 text-alquimia-black">
-                                Solo se muestra el idioma seleccionado. En español se
-                                guarda como contenido principal; en inglés se guarda
-                                dentro de texts.en.
+                                En español se actualiza el contenido principal de la
+                                sección. En inglés se actualiza texts.en sin perder el
+                                contenido principal.
                             </p>
                         </div>
                     </div>

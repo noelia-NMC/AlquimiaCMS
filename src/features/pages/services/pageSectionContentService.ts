@@ -128,6 +128,20 @@ function createOwnerParams(owner: MediaOwnerPayload) {
     })
 }
 
+function createSectionTexts(payload: PageSectionContentPayload): BuilderTexts {
+    const title = payload.title.trim()
+    const description = payload.description.trim()
+
+    return {
+        ...payload.texts,
+        default: {
+            ...payload.texts?.default,
+            title,
+            description,
+        },
+    }
+}
+
 function createSectionBody(payload: PageSectionContentPayload) {
     return {
         name: payload.name.trim(),
@@ -136,8 +150,8 @@ function createSectionBody(payload: PageSectionContentPayload) {
         displayOrder: payload.displayOrder,
         isVisible: payload.isVisible,
         typeLevel: payload.typeLevel,
+        texts: createSectionTexts(payload),
         ...(payload.displayTypeId ? { displayTypeId: payload.displayTypeId } : {}),
-        ...(payload.texts ? { texts: payload.texts } : {}),
     }
 }
 

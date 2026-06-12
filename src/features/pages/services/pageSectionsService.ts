@@ -2,6 +2,7 @@ import { apiClient } from "../../../services/apiClient"
 import type {
     ApiMaybeResponse,
     ApiResponse,
+    BuilderTexts,
     CmsPage,
     CommonTypeOption,
     PageSection,
@@ -22,10 +23,13 @@ interface CreatePageSectionPayload {
 
 interface UpdatePageSectionPayload {
     name: string
-    displayTypeId: string
+    displayTypeId?: string
     displayOrder: number
     isVisible: boolean
     typeLevel: PageTypeLevel
+    title?: string
+    description?: string
+    texts?: BuilderTexts
 }
 
 function createPageInfo(page: CmsPage) {
@@ -42,6 +46,10 @@ function createFallbackPageInfo(pageId: string) {
     }
 }
 
+function getTextValue(value?: string | null) {
+    return typeof value === "string" ? value.trim() : ""
+}
+
 function sortPageSections(sections: PageSection[]) {
     return [...sections].sort((firstSection, secondSection) => {
         if (firstSection.order !== secondSection.order) {
@@ -50,6 +58,56 @@ function sortPageSections(sections: PageSection[]) {
 
         return firstSection.name.localeCompare(secondSection.name)
     })
+}
+
+function createPreservedTexts(
+    section: PageSection,
+    title: string,
+    description: string,
+    incomingTexts?: BuilderTexts,
+): BuilderTexts {
+    return {
+        ...section.texts,
+        ...incomingTexts,
+        default: {
+            ...section.texts?.default,
+            ...incomingTexts?.default,
+            title,
+            description,
+        },
+    }
+}
+
+function createSectionUpdateBody(
+    section: PageSection,
+    payload: UpdatePageSectionPayload,
+) {
+    const title =
+        getTextValue(payload.title) ||
+        getTextValue(section.title) ||
+        getTextValue(section.texts?.default?.title) ||
+        getTextValue(section.texts?.es?.title) ||
+        getTextValue(section.texts?.en?.title)
+
+    const description =
+        getTextValue(payload.description) ||
+        getTextValue(section.description) ||
+        getTextValue(section.texts?.default?.description) ||
+        getTextValue(section.texts?.es?.description) ||
+        getTextValue(section.texts?.en?.description)
+
+    return {
+        name: payload.name,
+        title,
+        description,
+        displayOrder: payload.displayOrder,
+        isVisible: payload.isVisible,
+        typeLevel: payload.typeLevel,
+        texts: createPreservedTexts(section, title, description, payload.texts),
+        ...(payload.displayTypeId?.trim()
+            ? { displayTypeId: payload.displayTypeId.trim() }
+            : {}),
+    }
 }
 
 export function createSectionNameFromDisplayType(displayType: CommonTypeOption) {
@@ -142,13 +200,7 @@ export async function updateSection(
 ): Promise<PageSection> {
     const response = await apiClient.put<ApiMaybeResponse<ApiBuilderSection>>(
         `/api/v1/builder-site/sections/${section.id}`,
-        {
-            name: payload.name,
-            displayTypeId: payload.displayTypeId,
-            displayOrder: payload.displayOrder,
-            isVisible: payload.isVisible,
-            typeLevel: payload.typeLevel,
-        },
+        createSectionUpdateBody(section, payload),
     )
 
     return mapApiSectionToPageSection(unwrapApiData(response.data), {

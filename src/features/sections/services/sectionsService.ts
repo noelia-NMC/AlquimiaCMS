@@ -8,7 +8,7 @@ import type {
     SectionFormValues,
     SectionRenderLevel,
 } from "../types/section.types"
-import { removeEmptyValues, unwrapApiData } from "../utils/apiHelpers"
+import { unwrapApiData } from "../utils/apiHelpers"
 import { mapApiSection } from "../utils/sectionMappers"
 
 interface CreateSectionPayload {
@@ -34,21 +34,12 @@ interface UpdateSectionPayload {
     texts?: BuilderSectionTexts
 }
 
-function hasEnglishValues(values: SectionFormValues) {
-    return values.titleEn.trim() || values.descriptionEn.trim()
+function hasSpanishValues(values: SectionFormValues) {
+    return values.titleEs.trim() || values.descriptionEs.trim()
 }
 
-function createSectionTexts(values: SectionFormValues): BuilderSectionTexts | undefined {
-    if (!hasEnglishValues(values)) {
-        return undefined
-    }
-
-    return {
-        en: {
-            title: values.titleEn.trim(),
-            description: values.descriptionEn.trim(),
-        },
-    }
+function hasEnglishValues(values: SectionFormValues) {
+    return values.titleEn.trim() || values.descriptionEn.trim()
 }
 
 function getBaseTitle(values: SectionFormValues) {
@@ -61,6 +52,54 @@ function getBaseDescription(values: SectionFormValues) {
         values.description.trim() ||
         values.descriptionEn.trim()
     )
+}
+
+function createSectionTexts(
+    values: SectionFormValues,
+    baseTitle: string,
+    baseDescription: string,
+): BuilderSectionTexts | undefined {
+    const titleEs = values.titleEs.trim() || values.title.trim()
+    const descriptionEs =
+        values.descriptionEs.trim() || values.description.trim()
+
+    const titleEn = values.titleEn.trim()
+    const descriptionEn = values.descriptionEn.trim()
+
+    const hasAnyText =
+        baseTitle ||
+        baseDescription ||
+        titleEs ||
+        descriptionEs ||
+        titleEn ||
+        descriptionEn
+
+    if (!hasAnyText) {
+        return undefined
+    }
+
+    const texts: BuilderSectionTexts = {
+        default: {
+            title: baseTitle,
+            description: baseDescription,
+        },
+    }
+
+    if (hasSpanishValues(values) || titleEs || descriptionEs) {
+        texts.es = {
+            title: titleEs,
+            description: descriptionEs,
+        }
+    }
+
+    if (hasEnglishValues(values)) {
+        texts.en = {
+            title: titleEn,
+            description: descriptionEn,
+        }
+    }
+
+    return texts
 }
 
 export function createEmptySectionFormValues(): SectionFormValues {
@@ -85,16 +124,45 @@ export function createEmptySectionFormValues(): SectionFormValues {
 }
 
 export function createSectionPayloadFromForm(values: SectionFormValues) {
+    const title = getBaseTitle(values)
+    const description = getBaseDescription(values)
+
     return {
         name: values.name.trim(),
-        title: getBaseTitle(values),
-        description: getBaseDescription(values),
+        title,
+        description,
         displayTypeId: values.displayTypeId?.trim() || undefined,
         displayOrder: values.displayOrder,
         isVisible: values.isVisible,
         typeLevel: values.typeLevel,
         pageId: values.pageId?.trim() || undefined,
-        texts: createSectionTexts(values),
+        texts: createSectionTexts(values, title, description),
+    }
+}
+
+export function mapSectionToFormValues(section: BuilderSection): SectionFormValues {
+    const titleDefault = section.texts?.default?.title ?? section.title
+    const descriptionDefault =
+        section.texts?.default?.description ?? section.description
+
+    return {
+        name: section.name,
+
+        title: titleDefault ?? "",
+        description: descriptionDefault ?? "",
+
+        titleEs: section.texts?.es?.title ?? titleDefault ?? "",
+        descriptionEs:
+            section.texts?.es?.description ?? descriptionDefault ?? "",
+
+        titleEn: section.texts?.en?.title ?? "",
+        descriptionEn: section.texts?.en?.description ?? "",
+
+        displayTypeId: section.displayTypeId,
+        displayOrder: section.displayOrder,
+        isVisible: section.isVisible,
+        typeLevel: section.typeLevel,
+        pageId: section.pageId,
     }
 }
 
@@ -109,16 +177,24 @@ function sortSections(sections: BuilderSection[]) {
 }
 
 function createSectionBody(payload: CreateSectionPayload | UpdateSectionPayload) {
-    return removeEmptyValues({
+    const body: Record<string, unknown> = {
         name: payload.name,
         title: payload.title,
         description: payload.description,
-        displayTypeId: payload.displayTypeId,
         displayOrder: payload.displayOrder,
         isVisible: payload.isVisible,
         typeLevel: payload.typeLevel,
-        texts: payload.texts,
-    })
+    }
+
+    if (payload.displayTypeId?.trim()) {
+        body.displayTypeId = payload.displayTypeId.trim()
+    }
+
+    if (payload.texts) {
+        body.texts = payload.texts
+    }
+
+    return body
 }
 
 export async function getSections() {

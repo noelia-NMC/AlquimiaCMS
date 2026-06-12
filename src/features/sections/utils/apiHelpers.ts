@@ -34,8 +34,12 @@ export function normalizeBoolean(value: unknown, fallback = false) {
     return fallback
 }
 
-export function normalizeArray<T>(value: unknown): T[] {
-    return Array.isArray(value) ? value : []
+export function normalizeArray<T>(value: T[] | T | null | undefined): T[] {
+    if (!value) {
+        return []
+    }
+
+    return Array.isArray(value) ? value : [value]
 }
 
 export function removeEmptyValues<T extends Record<string, unknown>>(payload: T) {
@@ -83,6 +87,10 @@ export function getErrorMessage(error: unknown, fallback: string) {
         ) {
             return responseData.message
         }
+    }
+
+    if (error instanceof Error && error.message) {
+        return error.message
     }
 
     return fallback
