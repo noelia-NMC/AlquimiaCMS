@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+    --color-alquimia-black: #282827;
+    --color-alquimia-gold: #CEC198;
+    --color-alquimia-cream: #D9D9D9;
+    --color-alquimia-white: #FFFFFF;
+    --color-alquimia-soft: #F8F5EF;
+    --color-alquimia-border: #D9D9D9;
+    --color-alquimia-muted: #8D8578;
+    --color-alquimia-danger: #EC221F;
+    --color-alquimia-success: #009951;
+    --color-alquimia-red: #EC221F;
+    --color-alquimia-blue: #0E7EFF;
+    
+
+    --font-alquimia-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-height: 100%;
+    background: #F8F5EF;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+    min-height: 100%;
+    margin: 0;
+    background: #F8F5EF;
+    color: #282827;
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+input {
+    caret-color: #282827;
+}
+
+input::selection,
+textarea::selection {
+    background: rgba(206, 193, 152, 0.45);
+    color: #282827;
+}
+
+input::-moz-selection,
+textarea::-moz-selection {
+    background: rgba(206, 193, 152, 0.45);
+    color: #282827;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+    -webkit-text-fill-color: #282827;
+    caret-color: #282827;
+    box-shadow: 0 0 0 1000px #F8F5EF inset;
+    -webkit-box-shadow: 0 0 0 1000px #F8F5EF inset;
+    transition: background-color 9999s ease-in-out 0s;
+}
+
+input:-internal-autofill-selected {
+    background-color: #F8F5EF !important;
+    color: #282827 !important;
+}
+
+#root {
+    min-height: 100vh;
+}

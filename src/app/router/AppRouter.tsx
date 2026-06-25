@@ -1,0 +1,291 @@
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router"
+
+import { AuthLayout } from "../layouts/AuthLayout"
+import { DashboardLayout } from "../layouts/DashboardLayout"
+import { APP_ROUTES } from "./routes"
+
+import { GuestRoute } from "../../features/auth/components/GuestRoute"
+import { ProtectedRoute } from "../../features/auth/components/ProtectedRoute"
+import { AccessDeniedPage } from "../../features/auth/pages/AccessDeniedPage"
+import { LoginPage } from "../../features/auth/pages/LoginPage"
+
+import { DashboardPage } from "../../features/dashboard/pages/DashboardPage"
+
+import { ProductsPage } from "../../features/products/pages/ProductsPage"
+import { WebsiteProductsPage } from "../../features/products/pages/WebsiteProductsPage"
+import { WebsiteProductCoffeesPage } from "../../features/products/pages/WebsiteProductCoffeesPage"
+import { WebsiteProductGeneralPage } from "../../features/products/pages/WebsiteProductGeneralPage"
+import { CreateProductPage } from "../../features/products/pages/CreateProductPage"
+import { EditProductPage } from "../../features/products/pages/EditProductPage"
+
+import { CategoriesPage } from "../../features/categories/pages/CategoriesPage"
+import { CreateCategoryPage } from "../../features/categories/pages/CreateCategoryPage"
+import { EditCategoryPage } from "../../features/categories/pages/EditCategoryPage"
+
+import { MediaLibraryPage } from "../../features/media-library/pages/MediaLibraryPage"
+
+import { PagesPage } from "../../features/pages/pages/PagesPage"
+import { CreatePagePage } from "../../features/pages/pages/CreatePagePage"
+import { EditPagePage } from "../../features/pages/pages/EditPagePage"
+import { PageBuilderPage } from "../../features/pages/pages/PageBuilderPage"
+import { SectionContentPage } from "../../features/pages/pages/SectionContentPage"
+
+import { SectionsPage } from "../../features/sections/pages/SectionsPage"
+import { CreateSectionPage } from "../../features/sections/pages/CreateSectionPage"
+import { EditSectionPage } from "../../features/sections/pages/EditSectionPage"
+
+import { CardsPage } from "../../features/cards/pages/CardsPage"
+import { CreateCardPage } from "../../features/cards/pages/CreateCardPage"
+import { EditCardPage } from "../../features/cards/pages/EditCardPage"
+
+import { TypeGroupsPage } from "../../features/typeGroups/pages/TypeGroupsPage"
+
+import { WebsiteInformationPage } from "../../features/pages-content/pages/WebsiteInformationPage"
+import { WebsiteBaristasPage } from "../../features/pages-content/pages/WebsiteBaristasPage"
+import { WebsiteExperiencesPage } from "../../features/pages-content/pages/WebsiteExperiencesPage"
+import { WebsiteMilestonesPage } from "../../features/pages-content/pages/WebsiteMilestonesPage"
+import { WebsitePressPage } from "../../features/pages-content/pages/WebsitePressPage"
+import { WebsiteContactPage } from "../../features/pages-content/pages/WebsiteContactPage"
+import { WebsiteGalleryPage } from "../../features/pages-content/pages/WebsiteGalleryPage"
+import { WebsiteProducersPage } from "../../features/pages-content/pages/WebsiteProducersPage"
+import { WebsiteSubscriptionPage } from "../../features/pages-content/pages/WebsiteSubscriptionPage"
+import { WebsiteCoursesPage } from "../../features/pages-content/pages/WebsiteCoursesPage"
+
+import {
+    AppCompaniesPage,
+    AppCustomersPage,
+    AppDashboardPage,
+    AppLoyaltyPage,
+    AppNotificationsPage,
+    AppOrdersPage,
+} from "../../features/app-content/pages/AppContentPages"
+
+import { SettingsPage } from "../../features/settings/pages/SettingsPage"
+import { UsersPage } from "../../features/users/pages/UsersPage"
+import { TheAlchemistPage } from "../../features/the-alchemist/pages/TheAlchemistPage"
+
+const router = createBrowserRouter([
+    {
+        element: <AuthLayout />,
+        children: [
+            {
+                path: APP_ROUTES.login,
+                element: (
+                    <GuestRoute>
+                        <LoginPage />
+                    </GuestRoute>
+                ),
+            },
+        ],
+    },
+    {
+        path: APP_ROUTES.accessDenied,
+        element: (
+            <ProtectedRoute>
+                <AccessDeniedPage />
+            </ProtectedRoute>
+        ),
+    },
+    {
+        path: "/",
+        element: (
+            <ProtectedRoute>
+                <DashboardLayout />
+            </ProtectedRoute>
+        ),
+        children: [
+            {
+                index: true,
+                element: <Navigate to={APP_ROUTES.dashboard} replace />,
+            },
+            {
+                path: "dashboard",
+                element: <DashboardPage />,
+            },
+            {
+                path: "website/information",
+                element: <WebsiteInformationPage />,
+            },
+            {
+                path: "website/information/baristas",
+                element: <WebsiteBaristasPage />,
+            },
+            {
+                path: "website/information/experiences",
+                element: <WebsiteExperiencesPage />,
+            },
+            {
+                path: "website/information/milestones",
+                element: <WebsiteMilestonesPage />,
+            },
+            {
+                path: "website/information/press",
+                element: <WebsitePressPage />,
+            },
+            {
+                path: "website/information/contact",
+                element: <WebsiteContactPage />,
+            },
+            {
+                path: "website/information/gallery",
+                element: <WebsiteGalleryPage />,
+            },
+            {
+                path: "website/products",
+                element: <WebsiteProductsPage />,
+            },
+            {
+                path: "website/products/coffees",
+                element: <WebsiteProductCoffeesPage />,
+            },
+            {
+                path: "website/products/general",
+                element: <WebsiteProductGeneralPage />,
+            },
+            {
+                path: "website/producers",
+                element: <WebsiteProducersPage />,
+            },
+            {
+                path: "website/subscription",
+                element: <WebsiteSubscriptionPage />,
+            },
+            {
+                path: "website/courses",
+                element: <WebsiteCoursesPage />,
+            },
+            {
+                path: "pages",
+                element: <PagesPage />,
+            },
+            {
+                path: "pages/create",
+                element: <CreatePagePage />,
+            },
+            {
+                path: "pages/:id/edit",
+                element: <EditPagePage />,
+            },
+            {
+                path: "pages/:id/builder",
+                element: <PageBuilderPage />,
+            },
+            {
+                path: "pages/:pageId/sections/:sectionId/content",
+                element: <SectionContentPage />,
+            },
+            {
+                path: "sections",
+                element: <SectionsPage />,
+            },
+            {
+                path: "sections/create",
+                element: <CreateSectionPage />,
+            },
+            {
+                path: "sections/:id/edit",
+                element: <EditSectionPage />,
+            },
+            {
+                path: "cards",
+                element: <CardsPage />,
+            },
+            {
+                path: "cards/create",
+                element: <CreateCardPage />,
+            },
+            {
+                path: "cards/:id/edit",
+                element: <EditCardPage />,
+            },
+            {
+                path: "type-groups",
+                element: <TypeGroupsPage />,
+            },
+            {
+                path: "app/dashboard",
+                element: <AppDashboardPage />,
+            },
+            {
+                path: "app/orders",
+                element: <AppOrdersPage />,
+            },
+            {
+                path: "app/loyalty",
+                element: <AppLoyaltyPage />,
+            },
+            {
+                path: "app/customers",
+                element: <AppCustomersPage />,
+            },
+            {
+                path: "app/companies",
+                element: <AppCompaniesPage />,
+            },
+            {
+                path: "app/notifications",
+                element: <AppNotificationsPage />,
+            },
+            {
+                path: "the-alchemist",
+                element: <TheAlchemistPage />,
+            },
+            {
+                path: "products",
+                element: <ProductsPage />,
+            },
+            {
+                path: "products/create",
+                element: <CreateProductPage />,
+            },
+            {
+                path: "products/:id/edit",
+                element: <EditProductPage />,
+            },
+            {
+                path: "categories",
+                element: <CategoriesPage />,
+            },
+            {
+                path: "categories/create",
+                element: <CreateCategoryPage />,
+            },
+            {
+                path: "categories/:id/edit",
+                element: <EditCategoryPage />,
+            },
+            {
+                path: "media-library",
+                element: <MediaLibraryPage />,
+            },
+            {
+                path: "website-pages",
+                element: <PagesPage />,
+            },
+            {
+                path: "website-pages/create",
+                element: <CreatePagePage />,
+            },
+            {
+                path: "website-pages/:id/edit",
+                element: <EditPagePage />,
+            },
+            {
+                path: "website-pages/:id/builder",
+                element: <PageBuilderPage />,
+            },
+            {
+                path: "users",
+                element: <UsersPage />,
+            },
+            {
+                path: "settings",
+                element: <SettingsPage />,
+            },
+        ],
+    },
+])
+
+export function AppRouter() {
+    return <RouterProvider router={router} />
+}
