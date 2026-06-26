@@ -51,13 +51,16 @@ import { WebsiteProducersPage } from "../../features/pages-content/pages/Website
 import { WebsiteSubscriptionPage } from "../../features/pages-content/pages/WebsiteSubscriptionPage"
 import { WebsiteCoursesPage } from "../../features/pages-content/pages/WebsiteCoursesPage"
 
+import { OrdersPage } from "../../features/orders/pages/OrdersPage"
+import { OrderScannerPage } from "../../features/orders/pages/OrderScannerPage"
+
 import {
     AppCompaniesPage,
     AppCustomersPage,
     AppDashboardPage,
     AppLoyaltyPage,
     AppNotificationsPage,
-    AppOrdersPage,
+    //AppOrdersPage,
 } from "../../features/app-content/pages/AppContentPages"
 
 import { SettingsPage } from "../../features/settings/pages/SettingsPage"
@@ -208,8 +211,12 @@ const router = createBrowserRouter([
             },
             {
                 path: "app/orders",
-                element: <AppOrdersPage />,
+                element: <OrdersPage />,
             },
+            {
+    path: "app/orders/scanner",
+    element: <OrderScannerPage />,
+},
             {
                 path: "app/loyalty",
                 element: <AppLoyaltyPage />,
