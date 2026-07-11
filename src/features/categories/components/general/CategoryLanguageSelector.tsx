@@ -1,24 +1,24 @@
 import { Check, ChevronDown, Globe2 } from "lucide-react"
-import type { CoffeeLanguage } from "../../types/coffee.types"
+import type { CategoryLanguage } from "../../types/category.types"
 
-interface CoffeeLanguageSelectorProps {
-    language: CoffeeLanguage
+interface CategoryLanguageSelectorProps {
+    language: CategoryLanguage
     isOpen: boolean
     onToggle: () => void
-    onSelect: (language: CoffeeLanguage) => void
+    onSelect: (language: CategoryLanguage) => void
 }
 
-const languageLabels: Record<CoffeeLanguage, string> = {
+const languageLabels: Record<CategoryLanguage, string> = {
     es: "Español",
     en: "English",
 }
 
-export function CoffeeLanguageSelector({
+export function CategoryLanguageSelector({
     language,
     isOpen,
     onToggle,
     onSelect,
-}: CoffeeLanguageSelectorProps) {
+}: CategoryLanguageSelectorProps) {
     return (
         <div className="relative">
             <button
@@ -33,7 +33,7 @@ export function CoffeeLanguageSelector({
 
             {isOpen && (
                 <div className="absolute right-0 top-11 z-20 w-36 rounded-md border border-alquimia-border bg-alquimia-white p-1 shadow-xl">
-                    {(["es", "en"] as CoffeeLanguage[]).map((item) => (
+                    {(["es", "en"] as CategoryLanguage[]).map((item) => (
                         <button
                             key={item}
                             type="button"

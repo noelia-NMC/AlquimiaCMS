@@ -1,0 +1,462 @@
+import { useState } from "react"
+import {
+    AlertTriangle,
+    ArrowLeft,
+    CheckCircle2,
+    Save,
+    Trash2,
+    XCircle,
+} from "lucide-react"
+import type { CategoryNotice } from "../../hooks/useCategoriesManagement"
+import type {
+    CategoryLanguage,
+    CategoryPayload,
+    CategoryRecord,
+} from "../../types/category.types"
+import { CategoryDropzone } from "./CategoryDropzone"
+import { CategoryLanguageSelector } from "./CategoryLanguageSelector"
+import { CategoryStatusBadge } from "./CategoryStatusBadge"
+
+interface CategoryDetailViewProps {
+    draft: CategoryPayload
+    parentCategoryOptions: CategoryRecord[]
+    language: CategoryLanguage
+    isCreating: boolean
+    isSaving: boolean
+    isLanguageOpen: boolean
+    error: string
+    notice: CategoryNotice | null
+    onCloseNotice: () => void
+    onBack: () => void
+    onDraftChange: (field: keyof CategoryPayload, value: CategoryPayload[keyof CategoryPayload]) => void
+    onLocalizedChange: (field: "name" | "slug" | "description", value: string) => void
+    onNameChange: (value: string) => void
+    onSave: () => void
+    onDelete: () => void
+    onLanguageToggle: () => void
+    onLanguageSelect: (language: CategoryLanguage) => void
+    onMainImageChange: (file: File | null) => void
+}
+
+function CategoryNoticeModal({
+    notice,
+    onClose,
+}: {
+    notice: CategoryNotice | null
+    onClose: () => void
+}) {
+    if (!notice) {
+        return null
+    }
+
+    const isSuccess = notice.type === "success"
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/35 px-4">
+            <div className="w-full max-w-sm rounded-2xl bg-alquimia-white px-6 py-6 text-center shadow-2xl">
+                <div
+                    className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
+                        isSuccess
+                            ? "bg-alquimia-success/10 text-alquimia-success"
+                            : "bg-alquimia-danger/10 text-alquimia-danger"
+                    }`}
+                >
+                    {isSuccess ? <CheckCircle2 size={26} /> : <XCircle size={26} />}
+                </div>
+
+                <h2 className="mt-4 text-lg font-semibold text-alquimia-black">
+                    {isSuccess ? "Acción completada" : "No se pudo completar"}
+                </h2>
+
+                <p className="mt-2 text-[13px] leading-5 text-alquimia-muted">
+                    {notice.message}
+                </p>
+
+                <button
+                    type="button"
+                    onClick={onClose}
+                    className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-alquimia-black px-5 text-[13px] font-semibold text-alquimia-white transition hover:bg-alquimia-black/90"
+                >
+                    Aceptar
+                </button>
+            </div>
+        </div>
+    )
+}
+
+function DeleteConfirmModal({
+    categoryName,
+    isSaving,
+    onCancel,
+    onConfirm,
+}: {
+    categoryName: string
+    isSaving: boolean
+    onCancel: () => void
+    onConfirm: () => void
+}) {
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/35 px-4">
+            <div className="w-full max-w-sm rounded-2xl bg-alquimia-white px-6 py-6 text-center shadow-2xl">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-alquimia-gold/10 text-alquimia-gold">
+                    <AlertTriangle size={26} />
+                </div>
+
+                <h2 className="mt-4 text-lg font-semibold text-alquimia-black">
+                </h2>
+                    Eliminar categoría
+
+                <p className="mt-2 text-[13px] leading-5 text-alquimia-muted">
+                    ¿Seguro que deseas eliminar{" "}
+                    <span className="font-semibold text-alquimia-black">
+                        {categoryName || "esta categoría"}
+                    </span>
+                    ? Si tiene subcategorías activas o productos asociados, el sistema no permitirá eliminarla.
+                </p>
+
+                <div className="mt-6 flex justify-center gap-3">
+                    <button
+                        type="button"
+                        onClick={onCancel}
+                        disabled={isSaving}
+                        className="inline-flex h-10 items-center justify-center rounded-xl border border-alquimia-border px-5 text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        Cancelar
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={onConfirm}
+                        disabled={isSaving}
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-alquimia-danger px-5 text-[13px] font-semibold text-alquimia-white transition hover:bg-alquimia-danger/90 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <Trash2 size={15} />
+                        Eliminar
+                    </button>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+export function CategoryDetailView({
+    draft,
+    parentCategoryOptions,
+    language,
+    isCreating,
+    isSaving,
+    isLanguageOpen,
+    error,
+    notice,
+    onCloseNotice,
+    onBack,
+    onDraftChange,
+    onLocalizedChange,
+    onNameChange,
+    onSave,
+    onDelete,
+    onLanguageToggle,
+    onLanguageSelect,
+    onMainImageChange,
+}: CategoryDetailViewProps) {
+    const languageLabel = language === "es" ? "Español" : "Inglés"
+    const isChildCategory = Boolean(draft.parentId)
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+
+    return (
+        <section className="space-y-5 font-alquimia-sans">
+            <CategoryNoticeModal notice={notice} onClose={onCloseNotice} />
+
+            {isDeleteOpen && (
+                <DeleteConfirmModal
+                    categoryName={draft.name[language] || draft.name.es || draft.name.en}
+                    isSaving={isSaving}
+                    onCancel={() => setIsDeleteOpen(false)}
+                    onConfirm={() => {
+                        setIsDeleteOpen(false)
+                        onDelete()
+                    }}
+                />
+            )}
+
+            <div className="flex flex-col gap-4 border-b border-alquimia-border pb-3 md:flex-row md:items-center md:justify-between">
+                <div className="flex min-w-0 items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={onBack}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream"
+                    >
+                        <ArrowLeft size={18} />
+                    </button>
+
+                    <div className="min-w-0">
+                        <h1 className="truncate text-[28px] font-medium leading-tight tracking-[-0.04em] text-alquimia-black">
+                            {draft.name[language] || "Nueva categoría"}
+                        </h1>
+
+                        <p className="mt-1 text-[12px] text-alquimia-muted">
+                            Editando contenido en {languageLabel}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 md:justify-end">
+                    <CategoryStatusBadge isActive={draft.isActive} isVisible={draft.isVisible} />
+
+                    <CategoryLanguageSelector
+                        language={language}
+                        isOpen={isLanguageOpen}
+                        onToggle={onLanguageToggle}
+                        onSelect={onLanguageSelect}
+                    />
+
+                    <button
+                        type="button"
+                        onClick={onSave}
+                        disabled={isSaving}
+                        className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-alquimia-black px-4 text-[13px] font-medium text-alquimia-white transition hover:bg-alquimia-black/90 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <Save size={14} />
+                        {isSaving ? "Guardando..." : "Guardar"}
+                    </button>
+
+                    {!isCreating && (
+                        <button
+                            type="button"
+                            onClick={() => setIsDeleteOpen(true)}
+                            disabled={isSaving}
+                            className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-alquimia-danger px-4 text-[13px] font-medium text-alquimia-white transition hover:bg-alquimia-danger/90 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <Trash2 size={14} />
+                            Eliminar
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {error && (
+                <div className="rounded-md border border-alquimia-danger/20 bg-alquimia-danger/5 px-3 py-2 text-[13px] font-medium text-alquimia-danger">
+                    {error}
+                </div>
+            )}
+
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="space-y-5">
+                    <div className="border border-alquimia-border bg-alquimia-white px-5 py-5">
+                        <h2 className="text-[15px] font-semibold text-alquimia-black">
+                            Contenido de la categoría
+                        </h2>
+
+                        <p className="mt-1 text-[12px] text-alquimia-muted">
+                            Completa el nombre y descripción que verá el cliente en el catálogo.
+                        </p>
+
+                        <div className="mt-4 space-y-4">
+                            <label className="block">
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Nombre*
+                                </span>
+
+                                <input
+                                    type="text"
+                                    value={draft.name[language]}
+                                    onChange={(event) => onNameChange(event.target.value)}
+                                    placeholder="Ejemplo: Café molido"
+                                    className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                />
+                            </label>
+
+                            <label className="block">
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Enlace de la categoría*
+                                </span>
+
+                                <input
+                                    type="text"
+                                    value={draft.slug[language]}
+                                    onChange={(event) => onLocalizedChange("slug", event.target.value)}
+                                    className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                />
+
+                                <p className="mt-1 text-[12px] text-alquimia-muted">
+                                    www.alquimia.com/categorias/{draft.slug[language] || "nueva-categoria"}
+                                </p>
+                            </label>
+
+                            <label className="block">
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Descripción
+                                </span>
+
+                                <textarea
+                                    value={draft.description[language]}
+                                    onChange={(event) =>
+                                        onLocalizedChange("description", event.target.value)
+                                    }
+                                    rows={5}
+                                    placeholder="Describe qué productos estarán dentro de esta categoría."
+                                    className="mt-2 w-full resize-y rounded-md border border-alquimia-border bg-alquimia-white px-3 py-3 text-[13px] leading-5 text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                />
+                            </label>
+                        </div>
+                    </div>
+
+                    <div className="border border-alquimia-border bg-alquimia-white px-5 py-5">
+                        <h2 className="text-[15px] font-semibold text-alquimia-black">
+                            Imagen de la categoría
+                        </h2>
+
+                        <p className="mt-1 text-[12px] text-alquimia-muted">
+                            Selecciona una imagen y revisa la vista previa antes de guardar.
+                        </p>
+
+                        <div className="mt-4">
+                            <CategoryDropzone
+                                label="Imagen principal"
+                                image={draft.mainImage}
+                                onChange={onMainImageChange}
+                            />
+                        </div>
+                    </div>
+                </div>
+
+                <aside className="space-y-5">
+                    <div className="border border-alquimia-border bg-alquimia-white px-5 py-5">
+                        <h2 className="text-[15px] font-semibold text-alquimia-black">
+                            Organización
+                        </h2>
+
+                        <div className="mt-4 space-y-4">
+                            <div>
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Tipo de categoría
+                                </span>
+
+                                <div className="mt-2 grid gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => onDraftChange("parentId", "")}
+                                        className={`rounded-md border px-3 py-2 text-left text-[13px] transition ${
+                                            !isChildCategory
+                                                ? "border-alquimia-black bg-alquimia-cream"
+                                                : "border-alquimia-border bg-white hover:bg-alquimia-soft"
+                                        }`}
+                                    >
+                                        Categoría principal
+                                        <span className="mt-1 block text-[12px] text-alquimia-muted">
+                                            Ejemplo: Café, Accesorios, Merchandising.
+                                        </span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => undefined}
+                                        className={`rounded-md border px-3 py-2 text-left text-[13px] transition ${
+                                            isChildCategory
+                                                ? "border-alquimia-black bg-alquimia-cream"
+                                                : "border-alquimia-border bg-white hover:bg-alquimia-soft"
+                                        }`}
+                                    >
+                                        Subcategoría
+                                        <span className="mt-1 block text-[12px] text-alquimia-muted">
+                                            Selecciona una categoría padre para activarla.
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <label className="block">
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Categoría padre
+                                </span>
+
+                                <select
+                                    value={draft.parentId}
+                                    onChange={(event) => onDraftChange("parentId", event.target.value)}
+                                    className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                >
+                                    <option value="">Sin categoría padre</option>
+
+                                    {parentCategoryOptions.map((category) => (
+                                        <option key={category.id} value={category.id}>
+                                            {category.name.es || category.name.en}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <p className="mt-1 text-[12px] text-alquimia-muted">
+                                    Déjalo vacío si será categoría principal.
+                                </p>
+                            </label>
+
+                            <label className="block">
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Orden visual
+                                </span>
+
+                                <input
+                                    type="number"
+                                    min={0}
+                                    value={draft.displayOrder}
+                                    onChange={(event) =>
+                                        onDraftChange("displayOrder", event.target.value)
+                                    }
+                                    className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                />
+
+                                <p className="mt-1 text-[12px] text-alquimia-muted">
+                                    Mientras más bajo el número, más arriba aparece.
+                                </p>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div className="border border-alquimia-border bg-alquimia-white px-5 py-5">
+                        <h2 className="text-[15px] font-semibold text-alquimia-black">
+                            Estado
+                        </h2>
+
+                        <div className="mt-4 space-y-3">
+                            <label className="flex items-start gap-2">
+                                <input
+                                    type="checkbox"
+                                    checked={draft.isActive}
+                                    onChange={(event) =>
+                                        onDraftChange("isActive", event.target.checked)
+                                    }
+                                    className="mt-0.5 h-4 w-4 rounded border-alquimia-border"
+                                />
+
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Categoría activa
+                                    <span className="mt-1 block text-[12px] font-normal text-alquimia-muted">
+                                        Si está desactivada, no se usa en el CMS ni en la web.
+                                    </span>
+                                </span>
+                            </label>
+
+                            <label className="flex items-start gap-2">
+                                <input
+                                    type="checkbox"
+                                    checked={draft.isVisible}
+                                    onChange={(event) =>
+                                        onDraftChange("isVisible", event.target.checked)
+                                    }
+                                    disabled={!draft.isActive}
+                                    className="mt-0.5 h-4 w-4 rounded border-alquimia-border disabled:opacity-50"
+                                />
+
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Visible en la web
+                                    <span className="mt-1 block text-[12px] font-normal text-alquimia-muted">
+                                        Si está oculto, existe en el CMS pero no aparece públicamente.
+                                    </span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </section>
+    )
+}

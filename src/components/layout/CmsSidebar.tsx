@@ -45,22 +45,27 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
     return (
         <aside
             className={cn(
-                "fixed inset-y-0 left-0 z-50 flex w-56.5 flex-col border-r border-alquimia-border bg-alquimia-white px-4 py-5 text-alquimia-black shadow-xl transition-transform duration-300 lg:translate-x-0",
+                "fixed inset-y-0 left-0 z-50 flex w-56.5 max-w-[82vw] flex-col border-r border-alquimia-border bg-alquimia-white px-4 py-5 text-alquimia-black shadow-xl transition-transform duration-300 lg:translate-x-0",
+                "[@media(max-height:760px)]:py-3",
                 isOpen ? "translate-x-0" : "-translate-x-full",
             )}
         >
-            <div className="flex justify-center pb-7 pt-1">
-                <BrandLogo variant="logotext" tone="black" className="w-29" />
+            <div className="flex shrink-0 justify-center pb-7 pt-1 [@media(max-height:760px)]:pb-4">
+                <BrandLogo
+                    variant="logotext"
+                    tone="black"
+                    className="w-29 [@media(max-height:760px)]:w-24"
+                />
             </div>
 
-            <nav className="flex flex-1 flex-col gap-5 overflow-visible">
+            <nav className="flex flex-1 flex-col gap-5 overflow-visible [@media(max-height:760px)]:gap-2.5">
                 {navigationSections.map((section) => (
                     <div key={section.title}>
-                        <p className="px-2 text-[11px] font-medium text-alquimia-muted">
+                        <p className="px-2 text-[11px] font-medium text-alquimia-muted [@media(max-height:760px)]:text-[10px]">
                             {section.title}
                         </p>
 
-                        <div className="mt-2 space-y-1">
+                        <div className="mt-2 space-y-1 [@media(max-height:760px)]:mt-1 [@media(max-height:760px)]:space-y-0.5">
                             {section.items.map((item) => {
                                 const Icon = item.icon
                                 const children = getChildren(item)
@@ -79,7 +84,7 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                             key={item.label}
                                             type="button"
                                             onClick={handleLogout}
-                                            className="flex h-9 w-full items-center gap-3 rounded-md px-2 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
+                                            className="flex h-9 w-full items-center gap-3 rounded-md px-2 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream [@media(max-height:760px)]:h-7 [@media(max-height:760px)]:text-[12px]"
                                         >
                                             <Icon size={16} strokeWidth={1.8} />
                                             <span className="truncate">
@@ -100,7 +105,7 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                                 onClick={onClose}
                                                 className={({ isActive }) =>
                                                     cn(
-                                                        "flex h-9 w-full items-center justify-between rounded-md px-2 text-[13px] font-medium transition",
+                                                        "flex h-9 w-full items-center justify-between rounded-md px-2 text-[13px] font-medium transition [@media(max-height:760px)]:h-7 [@media(max-height:760px)]:text-[12px]",
                                                         isActive || activeByChildren
                                                             ? "bg-alquimia-black text-alquimia-white"
                                                             : "text-alquimia-black hover:bg-alquimia-cream",
@@ -123,7 +128,7 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                                 />
                                             </NavLink>
 
-                                            <div className="invisible absolute left-[calc(100%+16px)] top-0 z-50 min-w-54.5 -translate-x-1 border border-alquimia-border bg-alquimia-white py-2 opacity-0 shadow-xl transition-all duration-200 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100">
+                                            <div className="invisible absolute left-[calc(100%+16px)] top-0 z-50 min-w-54.5 -translate-x-1 border border-alquimia-border bg-alquimia-white py-2 opacity-0 shadow-xl transition-all duration-200 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 [@media(max-height:760px)]:py-1">
                                                 <div className="absolute -left-4 top-0 h-full w-4" />
 
                                                 {children?.map((child) => (
@@ -133,7 +138,7 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                                         onClick={onClose}
                                                         className={({ isActive }) =>
                                                             cn(
-                                                                "flex h-9 items-center gap-3 px-4 text-[13px] font-medium transition",
+                                                                "flex h-9 items-center gap-3 px-4 text-[13px] font-medium transition [@media(max-height:760px)]:h-7 [@media(max-height:760px)]:text-[12px]",
                                                                 isActive
                                                                     ? "bg-alquimia-cream text-alquimia-black"
                                                                     : "text-alquimia-black hover:bg-alquimia-cream",
@@ -158,7 +163,7 @@ export function CmsSidebar({ isOpen, onClose }: CmsSidebarProps) {
                                         onClick={onClose}
                                         className={({ isActive }) =>
                                             cn(
-                                                "flex h-9 w-full items-center gap-3 rounded-md px-2 text-[13px] font-medium transition",
+                                                "flex h-9 w-full items-center gap-3 rounded-md px-2 text-[13px] font-medium transition [@media(max-height:760px)]:h-7 [@media(max-height:760px)]:text-[12px]",
                                                 isActive
                                                     ? "bg-alquimia-black text-alquimia-white"
                                                     : "text-alquimia-black hover:bg-alquimia-cream",

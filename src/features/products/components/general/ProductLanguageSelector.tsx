@@ -13,6 +13,8 @@ const languageLabels: Record<ProductLanguage, string> = {
     en: "English",
 }
 
+const languages: ProductLanguage[] = ["es", "en"]
+
 export function ProductLanguageSelector({
     language,
     isOpen,
@@ -33,7 +35,7 @@ export function ProductLanguageSelector({
 
             {isOpen && (
                 <div className="absolute right-0 top-11 z-20 w-36 rounded-md border border-alquimia-border bg-alquimia-white p-1 shadow-xl">
-                    {(["es", "en"] as ProductLanguage[]).map((item) => (
+                    {languages.map((item) => (
                         <button
                             key={item}
                             type="button"

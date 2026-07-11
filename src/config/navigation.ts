@@ -50,12 +50,12 @@ export const navigationSections = [
                 to: APP_ROUTES.websiteProducts,
                 children: [
                     {
-                        label: "Coffees",
-                        to: APP_ROUTES.websiteProductCoffees,
+                        label: "Productos",
+                        to: APP_ROUTES.websiteProductsList,
                     },
                     {
-                        label: "General",
-                        to: APP_ROUTES.websiteProductGeneral,
+                        label: "Categorías",
+                        to: APP_ROUTES.websiteProductCategories,
                     },
                 ],
             },

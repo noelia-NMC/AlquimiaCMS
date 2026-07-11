@@ -13,8 +13,8 @@ export const APP_ROUTES = {
     websiteGallery: "/website/information/gallery",
 
     websiteProducts: "/website/products",
-    websiteProductCoffees: "/website/products/coffees",
-    websiteProductGeneral: "/website/products/general",
+    websiteProductsList: "/website/products/list",
+    websiteProductCategories: "/website/products/categories",
 
     websiteProducers: "/website/producers",
     websiteSubscription: "/website/subscription",
