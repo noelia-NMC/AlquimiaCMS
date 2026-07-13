@@ -1,25 +1,25 @@
-import { Coffee, Settings } from "lucide-react"
+import { Boxes, Tags } from "lucide-react"
 import { Link } from "react-router"
 import { APP_ROUTES } from "../../../app/router/routes"
 
 const productCards = [
     {
-        title: "Cafés",
-        description: "Gestiona cafés, precios, productores, notas, procesos y perfil sensorial.",
-        to: APP_ROUTES.websiteProductCoffees,
-        icon: Coffee,
+        title: "Productos",
+        description: "Administra productos, precios, imágenes, presentaciones, promociones y recomendados.",
+        to: APP_ROUTES.websiteProductsList,
+        icon: Boxes,
     },
     {
-        title: "General",
-        description: "Administra configuración general relacionada con productos del sitio web.",
-        to: APP_ROUTES.websiteProductGeneral,
-        icon: Settings,
+        title: "Categorías",
+        description: "Crea y organiza las categorías que se usarán dentro del catálogo ecommerce.",
+        to: APP_ROUTES.websiteProductCategories,
+        icon: Tags,
     },
 ]
 
 export function WebsiteProductsPage() {
     return (
-        <section className="space-y-6 font-alquimia-sans ">
+        <section className="space-y-6 font-alquimia-sans">
             <header className="space-y-2">
                 <div className="flex items-end gap-2">
                     <h1 className="text-[32px] font-semibold leading-none tracking-[-0.045em] text-alquimia-black">
@@ -32,7 +32,7 @@ export function WebsiteProductsPage() {
                 </div>
 
                 <p className="max-w-2xl text-sm leading-6 text-alquimia-muted">
-                    Selecciona una sección para administrar el contenido de productos de la página web.
+                    Selecciona una sección para administrar productos y categorías del catálogo.
                 </p>
             </header>
 

@@ -1,19 +1,35 @@
 import { cn } from "../../../../lib/utils"
-import type { ProductStatus } from "../../types/product.types"
+import type { ProductLanguage, ProductStatus } from "../../types/product.types"
 
 interface ProductStatusBadgeProps {
     status: ProductStatus
+    language?: ProductLanguage
 }
 
-export function ProductStatusBadge({ status }: ProductStatusBadgeProps) {
+const statusLabels: Record<ProductLanguage, Record<ProductStatus, string>> = {
+    es: {
+        published: "Publicado",
+        draft: "Borrador",
+        archived: "Archivado",
+    },
+    en: {
+        published: "Published",
+        draft: "Draft",
+        archived: "Archived",
+    },
+}
+
+export function ProductStatusBadge({ status, language = "es" }: ProductStatusBadgeProps) {
     return (
         <span
             className={cn(
                 "text-[13px] font-medium",
-                status === "published" ? "text-alquimia-success" : "text-alquimia-muted",
+                status === "published" && "text-alquimia-success",
+                status === "draft" && "text-alquimia-muted",
+                status === "archived" && "text-alquimia-danger",
             )}
         >
-            {status === "published" ? "Publicado" : "Borrador"}
+            {statusLabels[language][status]}
         </span>
     )
 }

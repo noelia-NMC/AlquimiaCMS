@@ -13,8 +13,7 @@ import { DashboardPage } from "../../features/dashboard/pages/DashboardPage"
 
 import { ProductsPage } from "../../features/products/pages/ProductsPage"
 import { WebsiteProductsPage } from "../../features/products/pages/WebsiteProductsPage"
-import { WebsiteProductCoffeesPage } from "../../features/products/pages/WebsiteProductCoffeesPage"
-import { WebsiteProductGeneralPage } from "../../features/products/pages/WebsiteProductGeneralPage"
+import { ProducersPage } from "../../features/producers/pages/ProducersPage"
 import { CreateProductPage } from "../../features/products/pages/CreateProductPage"
 import { EditProductPage } from "../../features/products/pages/EditProductPage"
 
@@ -47,20 +46,19 @@ import { WebsiteMilestonesPage } from "../../features/pages-content/pages/Websit
 import { WebsitePressPage } from "../../features/pages-content/pages/WebsitePressPage"
 import { WebsiteContactPage } from "../../features/pages-content/pages/WebsiteContactPage"
 import { WebsiteGalleryPage } from "../../features/pages-content/pages/WebsiteGalleryPage"
-import { WebsiteProducersPage } from "../../features/pages-content/pages/WebsiteProducersPage"
 import { WebsiteSubscriptionPage } from "../../features/pages-content/pages/WebsiteSubscriptionPage"
 import { WebsiteCoursesPage } from "../../features/pages-content/pages/WebsiteCoursesPage"
 
 import { OrdersPage } from "../../features/orders/pages/OrdersPage"
 import { OrderScannerPage } from "../../features/orders/pages/OrderScannerPage"
 
+import { LoyaltyPage } from "../../features/loyalty/pages/LoyaltyPage"
+import { CustomersPage } from "../../features/customers/pages/CustomersPage"
+
 import {
     AppCompaniesPage,
-    AppCustomersPage,
     AppDashboardPage,
-    AppLoyaltyPage,
     AppNotificationsPage,
-    //AppOrdersPage,
 } from "../../features/app-content/pages/AppContentPages"
 
 import { SettingsPage } from "../../features/settings/pages/SettingsPage"
@@ -138,16 +136,16 @@ const router = createBrowserRouter([
                 element: <WebsiteProductsPage />,
             },
             {
-                path: "website/products/coffees",
-                element: <WebsiteProductCoffeesPage />,
+                path: "website/products/list",
+                element: <ProductsPage />,
             },
             {
-                path: "website/products/general",
-                element: <WebsiteProductGeneralPage />,
+                path: "website/products/categories",
+                element: <CategoriesPage />,
             },
             {
                 path: "website/producers",
-                element: <WebsiteProducersPage />,
+                element: <ProducersPage />,
             },
             {
                 path: "website/subscription",
@@ -214,16 +212,16 @@ const router = createBrowserRouter([
                 element: <OrdersPage />,
             },
             {
-    path: "app/orders/scanner",
-    element: <OrderScannerPage />,
-},
+                path: "app/orders/scanner",
+                element: <OrderScannerPage />,
+            },
             {
                 path: "app/loyalty",
-                element: <AppLoyaltyPage />,
+                element: <LoyaltyPage />,
             },
             {
                 path: "app/customers",
-                element: <AppCustomersPage />,
+                element: <CustomersPage />,
             },
             {
                 path: "app/companies",
