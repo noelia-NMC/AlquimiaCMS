@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
     AlertTriangle,
     ArrowLeft,
@@ -28,8 +28,14 @@ interface CategoryDetailViewProps {
     notice: CategoryNotice | null
     onCloseNotice: () => void
     onBack: () => void
-    onDraftChange: (field: keyof CategoryPayload, value: CategoryPayload[keyof CategoryPayload]) => void
-    onLocalizedChange: (field: "name" | "slug" | "description", value: string) => void
+    onDraftChange: (
+        field: keyof CategoryPayload,
+        value: CategoryPayload[keyof CategoryPayload],
+    ) => void
+    onLocalizedChange: (
+        field: "name" | "slug" | "description",
+        value: string,
+    ) => void
     onNameChange: (value: string) => void
     onSave: () => void
     onDelete: () => void
@@ -61,7 +67,11 @@ function CategoryNoticeModal({
                             : "bg-alquimia-danger/10 text-alquimia-danger"
                     }`}
                 >
-                    {isSuccess ? <CheckCircle2 size={26} /> : <XCircle size={26} />}
+                    {isSuccess ? (
+                        <CheckCircle2 size={26} />
+                    ) : (
+                        <XCircle size={26} />
+                    )}
                 </div>
 
                 <h2 className="mt-4 text-lg font-semibold text-alquimia-black">
@@ -103,15 +113,15 @@ function DeleteConfirmModal({
                 </div>
 
                 <h2 className="mt-4 text-lg font-semibold text-alquimia-black">
-                </h2>
                     Eliminar categoría
+                </h2>
 
                 <p className="mt-2 text-[13px] leading-5 text-alquimia-muted">
                     ¿Seguro que deseas eliminar{" "}
                     <span className="font-semibold text-alquimia-black">
                         {categoryName || "esta categoría"}
                     </span>
-                    ? Si tiene subcategorías activas o productos asociados, el sistema no permitirá eliminarla.
+                    ? La categoría dejará de estar disponible.
                 </p>
 
                 <div className="mt-6 flex justify-center gap-3">
@@ -131,7 +141,7 @@ function DeleteConfirmModal({
                         className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-alquimia-danger px-5 text-[13px] font-semibold text-alquimia-white transition hover:bg-alquimia-danger/90 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         <Trash2 size={15} />
-                        Eliminar
+                        {isSaving ? "Eliminando..." : "Eliminar"}
                     </button>
                 </div>
             </div>
@@ -159,9 +169,27 @@ export function CategoryDetailView({
     onLanguageSelect,
     onMainImageChange,
 }: CategoryDetailViewProps) {
-    const languageLabel = language === "es" ? "Español" : "Inglés"
+    const languageLabel = language === "es" ? "Español" : "Inglés base"
     const isChildCategory = Boolean(draft.parentId)
     const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+    const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
+
+    const parentCategoryName = useMemo(() => {
+        if (!draft.parentId) {
+            return ""
+        }
+
+        const parentCategory = parentCategoryOptions.find(
+            (category) => category.id === draft.parentId,
+        )
+
+        return (
+            parentCategory?.name[language] ||
+            parentCategory?.name.en ||
+            parentCategory?.name.es ||
+            "Categoría padre"
+        )
+    }, [draft.parentId, language, parentCategoryOptions])
 
     return (
         <section className="space-y-5 font-alquimia-sans">
@@ -169,7 +197,7 @@ export function CategoryDetailView({
 
             {isDeleteOpen && (
                 <DeleteConfirmModal
-                    categoryName={draft.name[language] || draft.name.es || draft.name.en}
+                    categoryName={draft.name.en || draft.name.es}
                     isSaving={isSaving}
                     onCancel={() => setIsDeleteOpen(false)}
                     onConfirm={() => {
@@ -185,13 +213,19 @@ export function CategoryDetailView({
                         type="button"
                         onClick={onBack}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream"
+                        aria-label="Volver a categorías"
                     >
                         <ArrowLeft size={18} />
                     </button>
 
                     <div className="min-w-0">
                         <h1 className="truncate text-[28px] font-medium leading-tight tracking-[-0.04em] text-alquimia-black">
-                            {draft.name[language] || "Nueva categoría"}
+                            {
+                                draft.name[language] ||
+                                (isChildCategory
+                                    ? "Nueva subcategoría"
+                                    : "Nueva categoría")
+                            }
                         </h1>
 
                         <p className="mt-1 text-[12px] text-alquimia-muted">
@@ -201,7 +235,10 @@ export function CategoryDetailView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4 md:justify-end">
-                    <CategoryStatusBadge isActive={draft.isActive} isVisible={draft.isVisible} />
+                    <CategoryStatusBadge
+                        isActive={draft.isActive}
+                        isVisible={draft.isVisible}
+                    />
 
                     <CategoryLanguageSelector
                         language={language}
@@ -248,40 +285,46 @@ export function CategoryDetailView({
                         </h2>
 
                         <p className="mt-1 text-[12px] text-alquimia-muted">
-                            Completa el nombre y descripción que verá el cliente en el catálogo.
+                            Completa el contenido en inglés base y luego agrega la traducción en español.
                         </p>
 
                         <div className="mt-4 space-y-4">
                             <label className="block">
                                 <span className="text-[13px] font-medium text-alquimia-black">
-                                    Nombre*
+                                    Nombre{language === "en" ? "*" : ""}
                                 </span>
 
                                 <input
                                     type="text"
+                                    maxLength={150}
                                     value={draft.name[language]}
                                     onChange={(event) => onNameChange(event.target.value)}
-                                    placeholder="Ejemplo: Café molido"
+                                    placeholder="Ejemplo: Ground coffee"
                                     className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
                                 />
                             </label>
 
-                            <label className="block">
+                            {isAdvancedOpen && (
+                            <label className="block rounded-lg border border-alquimia-border bg-alquimia-soft/50 p-4">
                                 <span className="text-[13px] font-medium text-alquimia-black">
-                                    Enlace de la categoría*
+                                    Dirección web de la categoría
                                 </span>
 
                                 <input
                                     type="text"
+                                    maxLength={150}
                                     value={draft.slug[language]}
-                                    onChange={(event) => onLocalizedChange("slug", event.target.value)}
+                                    onChange={(event) =>
+                                        onLocalizedChange("slug", event.target.value)
+                                    }
                                     className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
                                 />
 
                                 <p className="mt-1 text-[12px] text-alquimia-muted">
-                                    www.alquimia.com/categorias/{draft.slug[language] || "nueva-categoria"}
+                                    Se crea desde el nombre. Cámbiala solo si necesitas una dirección diferente.
                                 </p>
                             </label>
+                            )}
 
                             <label className="block">
                                 <span className="text-[13px] font-medium text-alquimia-black">
@@ -291,7 +334,10 @@ export function CategoryDetailView({
                                 <textarea
                                     value={draft.description[language]}
                                     onChange={(event) =>
-                                        onLocalizedChange("description", event.target.value)
+                                        onLocalizedChange(
+                                            "description",
+                                            event.target.value,
+                                        )
                                     }
                                     rows={5}
                                     placeholder="Describe qué productos estarán dentro de esta categoría."
@@ -332,74 +378,55 @@ export function CategoryDetailView({
                                     Tipo de categoría
                                 </span>
 
-                                <div className="mt-2 grid gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => onDraftChange("parentId", "")}
-                                        className={`rounded-md border px-3 py-2 text-left text-[13px] transition ${
-                                            !isChildCategory
-                                                ? "border-alquimia-black bg-alquimia-cream"
-                                                : "border-alquimia-border bg-white hover:bg-alquimia-soft"
-                                        }`}
-                                    >
-                                        Categoría principal
-                                        <span className="mt-1 block text-[12px] text-alquimia-muted">
-                                            Ejemplo: Café, Accesorios, Merchandising.
-                                        </span>
-                                    </button>
+                                <div className="mt-2 rounded-md border border-alquimia-black bg-alquimia-cream px-3 py-3">
+                                    <p className="text-[13px] font-semibold text-alquimia-black">
+                                        {isChildCategory
+                                            ? "Subcategoría"
+                                            : "Categoría principal"}
+                                    </p>
 
-                                    <button
-                                        type="button"
-                                        onClick={() => undefined}
-                                        className={`rounded-md border px-3 py-2 text-left text-[13px] transition ${
-                                            isChildCategory
-                                                ? "border-alquimia-black bg-alquimia-cream"
-                                                : "border-alquimia-border bg-white hover:bg-alquimia-soft"
-                                        }`}
-                                    >
-                                        Subcategoría
-                                        <span className="mt-1 block text-[12px] text-alquimia-muted">
-                                            Selecciona una categoría padre para activarla.
-                                        </span>
-                                    </button>
+                                    <p className="mt-1 text-[12px] leading-5 text-alquimia-muted">
+                                        {isChildCategory
+                                            ? "Esta subcategoría pertenece a la categoría indicada debajo."
+                                            : "Esta categoría se encuentra en el nivel principal del catálogo."}
+                                    </p>
                                 </div>
                             </div>
 
-                            <label className="block">
+                            {isChildCategory && (
+                                <div>
+                                    <span className="text-[13px] font-medium text-alquimia-black">
+                                        Categoría padre
+                                    </span>
+
+                                    <div className="mt-2 rounded-md border border-alquimia-border bg-alquimia-soft/50 px-3 py-3">
+                                        <p className="text-[13px] font-semibold text-alquimia-black">
+                                            {parentCategoryName}
+                                        </p>
+
+                                        <p className="mt-1 text-[12px] leading-5 text-alquimia-muted">
+                                            La categoría padre se define desde la navegación y no puede modificarse en este formulario.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
+                            {isAdvancedOpen && (
+                            <label className="block rounded-lg border border-alquimia-border bg-alquimia-soft/50 p-3">
                                 <span className="text-[13px] font-medium text-alquimia-black">
-                                    Categoría padre
-                                </span>
-
-                                <select
-                                    value={draft.parentId}
-                                    onChange={(event) => onDraftChange("parentId", event.target.value)}
-                                    className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                >
-                                    <option value="">Sin categoría padre</option>
-
-                                    {parentCategoryOptions.map((category) => (
-                                        <option key={category.id} value={category.id}>
-                                            {category.name.es || category.name.en}
-                                        </option>
-                                    ))}
-                                </select>
-
-                                <p className="mt-1 text-[12px] text-alquimia-muted">
-                                    Déjalo vacío si será categoría principal.
-                                </p>
-                            </label>
-
-                            <label className="block">
-                                <span className="text-[13px] font-medium text-alquimia-black">
-                                    Orden visual
+                                    Posición en el listado
                                 </span>
 
                                 <input
                                     type="number"
                                     min={0}
+                                    step={1}
                                     value={draft.displayOrder}
                                     onChange={(event) =>
-                                        onDraftChange("displayOrder", event.target.value)
+                                        onDraftChange(
+                                            "displayOrder",
+                                            event.target.value,
+                                        )
                                     }
                                     className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
                                 />
@@ -408,6 +435,17 @@ export function CategoryDetailView({
                                     Mientras más bajo el número, más arriba aparece.
                                 </p>
                             </label>
+                            )}
+
+                            <button
+                                type="button"
+                                onClick={() => setIsAdvancedOpen((current) => !current)}
+                                className="w-full rounded-lg border border-alquimia-border px-3 py-2 text-[12px] font-semibold text-alquimia-black transition hover:border-alquimia-black"
+                            >
+                                {isAdvancedOpen
+                                    ? "Ocultar opciones avanzadas"
+                                    : "Mostrar opciones avanzadas"}
+                            </button>
                         </div>
                     </div>
 
@@ -430,7 +468,7 @@ export function CategoryDetailView({
                                 <span className="text-[13px] font-medium text-alquimia-black">
                                     Categoría activa
                                     <span className="mt-1 block text-[12px] font-normal text-alquimia-muted">
-                                        Si está desactivada, no se usa en el CMS ni en la web.
+                                        Una categoría inactiva no se muestra públicamente.
                                     </span>
                                 </span>
                             </label>
@@ -442,14 +480,13 @@ export function CategoryDetailView({
                                     onChange={(event) =>
                                         onDraftChange("isVisible", event.target.checked)
                                     }
-                                    disabled={!draft.isActive}
-                                    className="mt-0.5 h-4 w-4 rounded border-alquimia-border disabled:opacity-50"
+                                    className="mt-0.5 h-4 w-4 rounded border-alquimia-border"
                                 />
 
                                 <span className="text-[13px] font-medium text-alquimia-black">
                                     Visible en la web
                                     <span className="mt-1 block text-[12px] font-normal text-alquimia-muted">
-                                        Si está oculto, existe en el CMS pero no aparece públicamente.
+                                        Puedes ocultarla sin cambiar su estado administrativo.
                                     </span>
                                 </span>
                             </label>

@@ -48,16 +48,6 @@ export const navigationSections = [
                 label: "Productos",
                 icon: Package,
                 to: APP_ROUTES.websiteProducts,
-                children: [
-                    {
-                        label: "Productos",
-                        to: APP_ROUTES.websiteProductsList,
-                    },
-                    {
-                        label: "Categorías",
-                        to: APP_ROUTES.websiteProductCategories,
-                    },
-                ],
             },
             {
                 label: "Productores",

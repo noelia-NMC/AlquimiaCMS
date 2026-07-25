@@ -1,16 +1,19 @@
-import { useParams } from "react-router"
-import { PageHeader } from "../../../components/common/PageHeader"
+import { useNavigate, useParams, useSearchParams } from "react-router"
+import { ProductsManagementPage } from "./ProductsManagementPage"
 
 export function EditProductPage() {
-    const { id } = useParams()
+    const navigate = useNavigate()
+    const { id } = useParams<{ id: string }>()
+    const [searchParams] = useSearchParams()
+    const categoryId = searchParams.get("categoryId") || ""
+    const returnTo = searchParams.get("returnTo") || "/website/products"
 
     return (
-        <div>
-            <PageHeader
-                eyebrow="Catalog"
-                title="Edit product"
-                description={`Editing product record ${id ?? ""}.`}
-            />
-        </div>
+        <ProductsManagementPage
+            initialMode="edit"
+            productId={id}
+            initialCategoryId={categoryId}
+            onExit={() => navigate(returnTo)}
+        />
     )
 }

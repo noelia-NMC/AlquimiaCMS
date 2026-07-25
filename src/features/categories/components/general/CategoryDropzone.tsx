@@ -8,7 +8,11 @@ interface CategoryDropzoneProps {
     onChange: (file: File | null) => void
 }
 
-export function CategoryDropzone({ label, image, onChange }: CategoryDropzoneProps) {
+export function CategoryDropzone({
+    label,
+    image,
+    onChange,
+}: CategoryDropzoneProps) {
     const [isPreviewOpen, setIsPreviewOpen] = useState(false)
 
     return (
@@ -51,16 +55,18 @@ export function CategoryDropzone({ label, image, onChange }: CategoryDropzonePro
                             alt={image.name}
                             className="absolute inset-0 h-full w-full object-cover"
                         />
-
                         <div className="absolute inset-0 bg-alquimia-black/25" />
                     </>
                 ) : (
-                    <ImageIcon size={20} className="text-alquimia-black" />
+                    <ImageIcon
+                        size={22}
+                        className="relative z-10 text-alquimia-black"
+                    />
                 )}
 
                 <div className="relative z-10 rounded-md bg-alquimia-white/90 px-3 py-2 shadow-sm">
                     <span className="block text-[13px] font-medium text-alquimia-black">
-                        {image ? image.name : "Arrastra tu imagen aquí"}
+                        {image ? image.name : "Arrastra una imagen aquí"}
                     </span>
 
                     <span className="mt-1 block text-[12px] text-alquimia-muted">
@@ -72,19 +78,33 @@ export function CategoryDropzone({ label, image, onChange }: CategoryDropzonePro
 
                 <input
                     type="file"
-                    accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
+                    accept="image/*"
                     className="hidden"
-                    onChange={(event) => onChange(event.target.files?.[0] ?? null)}
+                    onChange={(event) => {
+                        onChange(event.target.files?.[0] ?? null)
+                        event.currentTarget.value = ""
+                    }}
                 />
             </label>
 
+            <p className="mt-2 text-[12px] text-alquimia-muted">
+                Imagen JPG, PNG, WEBP, GIF o SVG. Máximo 20 MB.
+            </p>
+
             {isPreviewOpen && image?.url && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/70 px-4">
-                    <div className="relative max-h-[86vh] w-full max-w-3xl overflow-hidden rounded-2xl bg-alquimia-white p-3 shadow-2xl">
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/70 px-4"
+                    onClick={() => setIsPreviewOpen(false)}
+                >
+                    <div
+                        className="relative max-h-[86vh] w-full max-w-3xl overflow-hidden rounded-2xl bg-alquimia-white p-3 shadow-2xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
                         <button
                             type="button"
                             onClick={() => setIsPreviewOpen(false)}
                             className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-alquimia-black text-alquimia-white transition hover:bg-alquimia-black/90"
+                            aria-label="Cerrar vista previa"
                         >
                             <X size={17} />
                         </button>

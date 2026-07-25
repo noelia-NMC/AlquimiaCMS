@@ -1,40 +1,54 @@
 import { apiClient } from "../../../services/apiClient"
+import type {
+    ApiResponse,
+    ProductRelatedRequest,
+    ProductRelatedResponse,
+    ProductRelatedSummaryResponse,
+} from "../types/product.types"
 
-interface ApiResponse<T> {
-    success: boolean
-    code: string
-    message: string
-    data: T
-    timestamp: string
+const PRODUCTS_ENDPOINT = "/api/v1/cms/products"
+
+function getRelatedProductsEndpoint(productId: string) {
+    return `${PRODUCTS_ENDPOINT}/${productId}/related-products`
 }
 
-type ProductRelationType = "RELATED" | "UPSELL" | "CROSS_SELL"
-
-export interface ProductRelatedRecord {
-    id: string
-    productId?: string
-    relatedProductId: string
-    relatedProductSlug?: string
-    relatedProductSku?: string
-    relatedProductName?: string
-    relatedProductStatus?: string
-    relationType: ProductRelationType
-    displayOrder?: number
-    isActive?: boolean
-    createdAt?: string
-    createdBy?: string
+function getRelatedProductEndpoint(productId: string, relatedId: string) {
+    return `${getRelatedProductsEndpoint(productId)}/${relatedId}`
 }
 
-export interface ProductRelatedPayload {
-    relatedProductId: string
-    relationType: ProductRelationType
-    displayOrder: number
-    isActive: boolean
+function toNonNegativeInteger(value: number | undefined) {
+    if (value === undefined || !Number.isFinite(value)) {
+        return 0
+    }
+
+    return Math.max(0, Math.trunc(value))
+}
+
+export function normalizeProductRelatedRequest(
+    draft: ProductRelatedRequest,
+): ProductRelatedRequest {
+    return {
+        relatedProductId: draft.relatedProductId.trim(),
+        relationType: draft.relationType ?? "RELATED",
+        displayOrder: toNonNegativeInteger(draft.displayOrder),
+        isActive: draft.isActive ?? true,
+    }
 }
 
 export async function getProductRelatedProducts(productId: string) {
-    const response = await apiClient.get<ApiResponse<ProductRelatedRecord[]>>(
-        `/api/v1/cms/products/${productId}/related-products`,
+    const response = await apiClient.get<
+        ApiResponse<ProductRelatedSummaryResponse[]>
+    >(getRelatedProductsEndpoint(productId))
+
+    return response.data.data
+}
+
+export async function getProductRelatedProduct(
+    productId: string,
+    relatedId: string,
+) {
+    const response = await apiClient.get<ApiResponse<ProductRelatedResponse>>(
+        getRelatedProductEndpoint(productId, relatedId),
     )
 
     return response.data.data
@@ -42,11 +56,11 @@ export async function getProductRelatedProducts(productId: string) {
 
 export async function createProductRelatedProduct(
     productId: string,
-    payload: ProductRelatedPayload,
+    draft: ProductRelatedRequest,
 ) {
-    const response = await apiClient.post<ApiResponse<ProductRelatedRecord>>(
-        `/api/v1/cms/products/${productId}/related-products`,
-        payload,
+    const response = await apiClient.post<ApiResponse<ProductRelatedResponse>>(
+        getRelatedProductsEndpoint(productId),
+        normalizeProductRelatedRequest(draft),
     )
 
     return response.data.data
@@ -55,11 +69,11 @@ export async function createProductRelatedProduct(
 export async function updateProductRelatedProduct(
     productId: string,
     relatedId: string,
-    payload: ProductRelatedPayload,
+    draft: ProductRelatedRequest,
 ) {
-    const response = await apiClient.put<ApiResponse<ProductRelatedRecord>>(
-        `/api/v1/cms/products/${productId}/related-products/${relatedId}`,
-        payload,
+    const response = await apiClient.put<ApiResponse<ProductRelatedResponse>>(
+        getRelatedProductEndpoint(productId, relatedId),
+        normalizeProductRelatedRequest(draft),
     )
 
     return response.data.data
@@ -69,5 +83,5 @@ export async function deleteProductRelatedProduct(
     productId: string,
     relatedId: string,
 ) {
-    await apiClient.delete(`/api/v1/cms/products/${productId}/related-products/${relatedId}`)
+    await apiClient.delete(getRelatedProductEndpoint(productId, relatedId))
 }

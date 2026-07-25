@@ -56,7 +56,7 @@ function getErrorMessage(error: unknown) {
 
 async function login(credentials: LoginCredentials): Promise<AuthUser> {
     try {
-        const response = await apiClient.post<LoginApiResponse>("/api/v1/iam/auth/login", {
+        const response = await apiClient.post<LoginApiResponse>("/api/v1/cms/auth/login", {
             email: credentials.email.trim(),
             password: credentials.password,
         })

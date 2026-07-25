@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import {
     createProducer,
     deleteProducer,
@@ -6,11 +6,13 @@ import {
     getProducers,
     mapProducerToPayload,
     publishProducer,
-    removeProducerMedia,
+    replaceProducerMedia,
     unpublishProducer,
     updateProducer,
+    updateProducerSpanishTranslation,
 } from "../services/producersService"
 import type {
+    ProducerImage,
     ProducerLanguage,
     ProducerPayload,
     ProducerRecord,
@@ -21,12 +23,13 @@ import {
     createImageFromFile,
     createProducerSlug,
     normalizeProducerPayload,
-    syncProducerLanguageFields,
 } from "../utils/producerHelpers"
 import { validateProducerPayload } from "../utils/producerValidation"
 
 type ProducersViewMode = "list" | "detail"
 type ProducerNoticeType = "success" | "error"
+
+export type ProducerFilter = "published" | "draft" | "all"
 
 export interface ProducerNotice {
     type: ProducerNoticeType
@@ -55,7 +58,7 @@ function getErrorMessage(error: unknown) {
         }
 
         if (response.status === 409) {
-            return "No se puede eliminar este productor porque tiene productos asociados o información relacionada."
+            return "La operación no se puede completar por el estado actual del productor."
         }
     }
 
@@ -66,13 +69,44 @@ function getErrorMessage(error: unknown) {
     return "Ocurrió un error inesperado."
 }
 
+function revokeLocalImage(image: ProducerImage | null) {
+    if (image?.file && image.url) {
+        URL.revokeObjectURL(image.url)
+    }
+}
+
+function hasSpanishContent(payload: ProducerPayload) {
+    return Boolean(
+        payload.name.es.trim() ||
+            payload.slug.es.trim() ||
+            payload.shortDescription.es.trim() ||
+            payload.description.es.trim() ||
+            payload.story.es.trim() ||
+            payload.farmName.es.trim() ||
+            payload.region.es.trim() ||
+            payload.department.es.trim() ||
+            payload.city.es.trim() ||
+            payload.country.es.trim(),
+    )
+}
+
 export function useProducersManagement() {
     const [producers, setProducers] = useState<ProducerRecord[]>([])
     const [query, setQuery] = useState("")
-    const [language, setLanguage] = useState<ProducerLanguage>("es")
+    const [filter, setFilter] = useState<ProducerFilter>("all")
+    const [page, setPage] = useState(1)
+    const [pageSize, setPageSize] = useState(5)
+    const [totalCount, setTotalCount] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [language, setLanguage] = useState<ProducerLanguage>("en")
     const [viewMode, setViewMode] = useState<ProducersViewMode>("list")
     const [selectedProducerId, setSelectedProducerId] = useState<string | null>(null)
-    const [draft, setDraft] = useState<ProducerPayload>(() => createEmptyProducerPayload())
+    const [draft, setDraft] = useState<ProducerPayload>(() =>
+        createEmptyProducerPayload(),
+    )
+    const [originalMainImage, setOriginalMainImage] = useState<ProducerImage | null>(null)
+    const [originalBannerImage, setOriginalBannerImage] = useState<ProducerImage | null>(null)
+    const [hadSpanishTranslation, setHadSpanishTranslation] = useState(false)
     const [isCreating, setIsCreating] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
@@ -80,68 +114,107 @@ export function useProducersManagement() {
     const [isLanguageOpen, setIsLanguageOpen] = useState(false)
     const [formError, setFormError] = useState("")
     const [notice, setNotice] = useState<ProducerNotice | null>(null)
-    const [mediaIdsToRemove, setMediaIdsToRemove] = useState<string[]>([])
 
-    function showNotice(type: ProducerNoticeType, message: string) {
+    const showNotice = useCallback((type: ProducerNoticeType, message: string) => {
         setNotice({ type, message })
         setFormError(type === "error" ? message : "")
-    }
+    }, [])
 
-    async function loadProducers() {
+    const loadProducers = useCallback(async () => {
         setIsLoading(true)
 
         try {
-            const response = await getProducers()
-            setProducers(response)
+            const response = await getProducers({
+                search: query,
+                isPublished:
+                    filter === "published"
+                        ? true
+                        : filter === "draft"
+                            ? false
+                            : undefined,
+                page: page - 1,
+                size: pageSize,
+                sortBy: "displayOrder",
+                sortDir: "asc",
+            })
+
+            setProducers(response.items)
+            setTotalCount(response.totalElements)
+            setTotalPages(Math.max(1, response.totalPages))
+
+            if (response.totalPages > 0 && page > response.totalPages) {
+                setPage(response.totalPages)
+            }
         } catch (error) {
             showNotice("error", getErrorMessage(error))
         } finally {
             setIsLoading(false)
         }
-    }
+    }, [filter, page, pageSize, query, showNotice])
 
     useEffect(() => {
-        void loadProducers()
-    }, [])
+        const timeoutId = window.setTimeout(
+            () => void loadProducers(),
+            query.trim() ? 300 : 0,
+        )
 
-    const filteredProducers = useMemo(() => {
-        const cleanQuery = query.trim().toLowerCase()
-
-        if (!cleanQuery) {
-            return producers
-        }
-
-        return producers.filter((producer) => {
-            return (
-                producer.name.es.toLowerCase().includes(cleanQuery) ||
-                producer.name.en.toLowerCase().includes(cleanQuery) ||
-                producer.slug.es.toLowerCase().includes(cleanQuery) ||
-                producer.slug.en.toLowerCase().includes(cleanQuery) ||
-                producer.farmName.es.toLowerCase().includes(cleanQuery) ||
-                producer.region.es.toLowerCase().includes(cleanQuery) ||
-                producer.city.es.toLowerCase().includes(cleanQuery) ||
-                producer.status.toLowerCase().includes(cleanQuery)
-            )
-        })
-    }, [producers, query])
+        return () => window.clearTimeout(timeoutId)
+    }, [loadProducers, query])
 
     function closeMenus() {
         setIsActionsOpen(false)
         setIsLanguageOpen(false)
     }
 
+    function setProducerDetail(producer: ProducerRecord) {
+        setDraft((currentDraft) => {
+            revokeLocalImage(currentDraft.mainImage)
+            revokeLocalImage(currentDraft.bannerImage)
+            return mapProducerToPayload(producer)
+        })
+        setOriginalMainImage(producer.mainImage)
+        setOriginalBannerImage(producer.bannerImage)
+        setHadSpanishTranslation(
+            Boolean(
+                producer.name.es.trim() ||
+                    producer.slug.es.trim() ||
+                    producer.shortDescription.es.trim() ||
+                    producer.description.es.trim() ||
+                    producer.story.es.trim() ||
+                    producer.farmName.es.trim() ||
+                    producer.region.es.trim() ||
+                    producer.department.es.trim() ||
+                    producer.city.es.trim() ||
+                    producer.country.es.trim(),
+            ),
+        )
+    }
+
     function resetWorkspace() {
         setSelectedProducerId(null)
+        setOriginalMainImage(null)
+        setOriginalBannerImage(null)
+        setHadSpanishTranslation(false)
         setIsCreating(false)
         setFormError("")
-        setMediaIdsToRemove([])
         closeMenus()
-        setDraft(createEmptyProducerPayload())
+        setDraft((currentDraft) => {
+            revokeLocalImage(currentDraft.mainImage)
+            revokeLocalImage(currentDraft.bannerImage)
+            return createEmptyProducerPayload()
+        })
+    }
+
+    async function refreshSelectedProducer(producerId: string) {
+        const detail = await getProducerById(producerId)
+        setProducerDetail(detail)
+        return detail
     }
 
     function handleCreate() {
         resetWorkspace()
         setNotice(null)
+        setLanguage("en")
         setIsCreating(true)
         setViewMode("detail")
     }
@@ -149,13 +222,13 @@ export function useProducersManagement() {
     async function handleSelect(producer: ProducerRecord) {
         setIsLoading(true)
         setFormError("")
+        setLanguage("en")
         closeMenus()
 
         try {
             const detail = await getProducerById(producer.id)
-            setDraft(mapProducerToPayload(detail))
+            setProducerDetail(detail)
             setSelectedProducerId(detail.id)
-            setMediaIdsToRemove([])
             setIsCreating(false)
             setViewMode("detail")
         } catch (error) {
@@ -210,34 +283,39 @@ export function useProducersManagement() {
     function handleNameChange(value: string) {
         setFormError("")
 
-        setDraft((currentDraft) => ({
-            ...currentDraft,
-            name: {
-                ...currentDraft.name,
-                [language]: value,
-            },
-            slug: {
-                ...currentDraft.slug,
-                [language]: createProducerSlug(value),
-            },
-        }))
+        setDraft((currentDraft) => {
+            const currentName = currentDraft.name[language]
+            const currentSlug = currentDraft.slug[language]
+            const generatedCurrentSlug = createProducerSlug(currentName)
+            const shouldUpdateSlug =
+                !currentSlug.trim() || currentSlug === generatedCurrentSlug
+
+            return {
+                ...currentDraft,
+                name: {
+                    ...currentDraft.name,
+                    [language]: value,
+                },
+                slug: {
+                    ...currentDraft.slug,
+                    [language]: shouldUpdateSlug
+                        ? createProducerSlug(value)
+                        : currentSlug,
+                },
+            }
+        })
     }
 
     function handleLanguageSelect(selectedLanguage: ProducerLanguage) {
-        setDraft((currentDraft) =>
-            syncProducerLanguageFields(currentDraft, selectedLanguage),
-        )
         setLanguage(selectedLanguage)
         closeMenus()
     }
 
     function handleMainImageChange(file: File | null) {
+        setFormError("")
+
         setDraft((currentDraft) => {
-            if (currentDraft.mainImage?.id) {
-                setMediaIdsToRemove((currentValue) => [
-                    ...new Set([...currentValue, currentDraft.mainImage?.id as string]),
-                ])
-            }
+            revokeLocalImage(currentDraft.mainImage)
 
             return {
                 ...currentDraft,
@@ -247,12 +325,10 @@ export function useProducersManagement() {
     }
 
     function handleBannerImageChange(file: File | null) {
+        setFormError("")
+
         setDraft((currentDraft) => {
-            if (currentDraft.bannerImage?.id) {
-                setMediaIdsToRemove((currentValue) => [
-                    ...new Set([...currentValue, currentDraft.bannerImage?.id as string]),
-                ])
-            }
+            revokeLocalImage(currentDraft.bannerImage)
 
             return {
                 ...currentDraft,
@@ -260,21 +336,6 @@ export function useProducersManagement() {
             }
         })
     }
-
-    function handleStoryVideoChange(file: File | null) {
-    setDraft((currentDraft) => {
-        if (currentDraft.storyVideo?.id) {
-            setMediaIdsToRemove((currentValue) => [
-                ...new Set([...currentValue, currentDraft.storyVideo?.id as string]),
-            ])
-        }
-
-        return {
-            ...currentDraft,
-            storyVideo: file ? createImageFromFile(file) : null,
-        }
-    })
-}
 
     async function handleSave() {
         const validation = validateProducerPayload(draft)
@@ -288,37 +349,73 @@ export function useProducersManagement() {
             return
         }
 
+        if (!isCreating && !selectedProducerId) {
+            return
+        }
+
         setIsSaving(true)
         setFormError("")
         closeMenus()
 
-        try {
-            const payload = normalizeProducerPayload(draft)
+        const payload = normalizeProducerPayload(draft)
+        const wasCreating = isCreating
+        let producerId = selectedProducerId
 
-            if (isCreating) {
-                await createProducer(payload)
-                await loadProducers()
-                resetWorkspace()
-                setViewMode("list")
-                showNotice("success", "Productor guardado correctamente.")
+        try {
+            if (wasCreating) {
+                const createdProducer = await createProducer(payload)
+                producerId = createdProducer.id
+                setSelectedProducerId(createdProducer.id)
+                setIsCreating(false)
+            } else if (producerId) {
+                await updateProducer(producerId, payload)
+            }
+
+            if (!producerId) {
                 return
             }
 
-            if (selectedProducerId) {
-                await Promise.all(
-                    mediaIdsToRemove.map((mediaId) =>
-                        removeProducerMedia(selectedProducerId, mediaId),
-                    ),
-                )
-
-                await updateProducer(selectedProducerId, payload)
-                await loadProducers()
-                resetWorkspace()
-                setViewMode("list")
-                showNotice("success", "Productor modificado correctamente.")
+            if (hadSpanishTranslation || hasSpanishContent(payload)) {
+                await updateProducerSpanishTranslation(producerId, payload)
             }
+            await replaceProducerMedia(
+                producerId,
+                originalMainImage,
+                payload.mainImage,
+                "PROFILE_IMAGE",
+            )
+            await replaceProducerMedia(
+                producerId,
+                originalBannerImage,
+                payload.bannerImage,
+                "BANNER_IMAGE",
+            )
+
+            await refreshSelectedProducer(producerId)
+            await loadProducers()
+            showNotice(
+                "success",
+                wasCreating
+                    ? "Productor guardado como borrador. Ya puedes publicarlo."
+                    : "Productor modificado correctamente.",
+            )
         } catch (error) {
-            showNotice("error", getErrorMessage(error))
+            if (producerId) {
+                try {
+                    await refreshSelectedProducer(producerId)
+                } catch {
+                    setSelectedProducerId(producerId)
+                }
+            }
+
+            const message = getErrorMessage(error)
+
+            showNotice(
+                "error",
+                wasCreating && producerId
+                    ? `El productor se creó como borrador, pero no se completó toda la información. ${message}`
+                    : message,
+            )
         } finally {
             setIsSaving(false)
         }
@@ -335,9 +432,9 @@ export function useProducersManagement() {
 
         try {
             await deleteProducer(selectedProducerId)
-            await loadProducers()
-            resetWorkspace()
             setViewMode("list")
+            resetWorkspace()
+            await loadProducers()
             showNotice("success", "Productor eliminado correctamente.")
         } catch (error) {
             showNotice("error", getErrorMessage(error))
@@ -353,9 +450,13 @@ export function useProducersManagement() {
 
         try {
             await deleteProducer(producer.id)
-            await loadProducers()
-            resetWorkspace()
-            setViewMode("list")
+
+            if (producers.length === 1 && page > 1) {
+                setPage((currentPage) => currentPage - 1)
+            } else {
+                await loadProducers()
+            }
+
             showNotice("success", "Productor eliminado correctamente.")
         } catch (error) {
             showNotice("error", getErrorMessage(error))
@@ -368,18 +469,7 @@ export function useProducersManagement() {
         closeMenus()
 
         if (isCreating || !selectedProducerId) {
-            setDraft((currentDraft) => ({
-                ...currentDraft,
-                status,
-            }))
-
-            showNotice(
-                "success",
-                status === "published"
-                    ? "Productor marcado para publicar."
-                    : "Productor marcado como borrador.",
-            )
-
+            showNotice("error", "Guarda primero el productor para poder publicarlo.")
             return
         }
 
@@ -392,8 +482,12 @@ export function useProducersManagement() {
                     ? await publishProducer(selectedProducerId)
                     : await unpublishProducer(selectedProducerId)
 
+            setDraft((currentDraft) => ({
+                ...currentDraft,
+                status: updatedProducer.status,
+                isActive: updatedProducer.isActive,
+            }))
             await loadProducers()
-            setDraft(mapProducerToPayload(updatedProducer))
             showNotice(
                 "success",
                 status === "published"
@@ -407,10 +501,29 @@ export function useProducersManagement() {
         }
     }
 
+    function handleQueryChange(value: string) {
+        setQuery(value)
+        setPage(1)
+    }
+
+    function handleFilterChange(value: ProducerFilter) {
+        setFilter(value)
+        setPage(1)
+    }
+
+    function handlePageSizeChange(value: number) {
+        setPageSize(value)
+        setPage(1)
+    }
+
     return {
-        producers: filteredProducers,
-        totalCount: producers.length,
+        producers,
+        totalCount,
+        totalPages,
         query,
+        filter,
+        page,
+        pageSize,
         language,
         viewMode,
         draft,
@@ -421,10 +534,13 @@ export function useProducersManagement() {
         isLanguageOpen,
         formError,
         notice,
-        setQuery,
+        setPage,
         setIsActionsOpen,
         setIsLanguageOpen,
         setNotice,
+        handleQueryChange,
+        handleFilterChange,
+        handlePageSizeChange,
         handleCreate,
         handleSelect,
         handleBack,
@@ -434,7 +550,6 @@ export function useProducersManagement() {
         handleLanguageSelect,
         handleMainImageChange,
         handleBannerImageChange,
-        handleStoryVideoChange,
         handleSave,
         handleDelete,
         handleDeleteFromList,

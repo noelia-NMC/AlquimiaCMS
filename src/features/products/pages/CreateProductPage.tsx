@@ -1,13 +1,17 @@
-import { PageHeader } from "../../../components/common/PageHeader"
+import { useNavigate, useSearchParams } from "react-router"
+import { ProductsManagementPage } from "./ProductsManagementPage"
 
 export function CreateProductPage() {
+    const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+    const categoryId = searchParams.get("categoryId") || ""
+    const returnTo = searchParams.get("returnTo") || "/website/products"
+
     return (
-        <div>
-            <PageHeader
-                eyebrow="Catalog"
-                title="Create product"
-                description="Product creation form will manage name, description, category, price, availability and images."
-            />
-        </div>
+        <ProductsManagementPage
+            initialMode="create"
+            initialCategoryId={categoryId}
+            onExit={() => navigate(returnTo)}
+        />
     )
 }

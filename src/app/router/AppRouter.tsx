@@ -1,4 +1,8 @@
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router"
+import {
+    createBrowserRouter,
+    Navigate,
+    RouterProvider,
+} from "react-router"
 
 import { AuthLayout } from "../layouts/AuthLayout"
 import { DashboardLayout } from "../layouts/DashboardLayout"
@@ -12,12 +16,12 @@ import { LoginPage } from "../../features/auth/pages/LoginPage"
 import { DashboardPage } from "../../features/dashboard/pages/DashboardPage"
 
 import { ProductsPage } from "../../features/products/pages/ProductsPage"
-import { WebsiteProductsPage } from "../../features/products/pages/WebsiteProductsPage"
-import { ProducersPage } from "../../features/producers/pages/ProducersPage"
 import { CreateProductPage } from "../../features/products/pages/CreateProductPage"
 import { EditProductPage } from "../../features/products/pages/EditProductPage"
+import { ProducersPage } from "../../features/producers/pages/ProducersPage"
 
 import { CategoriesPage } from "../../features/categories/pages/CategoriesPage"
+import { CatalogCategoriesPage } from "../../features/categories/pages/CatalogCategoriesPage"
 import { CreateCategoryPage } from "../../features/categories/pages/CreateCategoryPage"
 import { EditCategoryPage } from "../../features/categories/pages/EditCategoryPage"
 
@@ -48,6 +52,12 @@ import { WebsiteContactPage } from "../../features/pages-content/pages/WebsiteCo
 import { WebsiteGalleryPage } from "../../features/pages-content/pages/WebsiteGalleryPage"
 import { WebsiteSubscriptionPage } from "../../features/pages-content/pages/WebsiteSubscriptionPage"
 import { WebsiteCoursesPage } from "../../features/pages-content/pages/WebsiteCoursesPage"
+
+import { OrdersPage } from "../../features/orders/pages/OrdersPage"
+import { OrderScannerPage } from "../../features/orders/pages/OrderScannerPage"
+
+import { LoyaltyPage } from "../../features/loyalty/pages/LoyaltyPage"
+import { CustomersPage } from "../../features/customers/pages/CustomersPage"
 
 import {
     AppCompaniesPage,
@@ -91,12 +101,18 @@ const router = createBrowserRouter([
         children: [
             {
                 index: true,
-                element: <Navigate to={APP_ROUTES.dashboard} replace />,
+                element: (
+                    <Navigate
+                        to={APP_ROUTES.dashboard}
+                        replace
+                    />
+                ),
             },
             {
                 path: "dashboard",
                 element: <DashboardPage />,
             },
+
             {
                 path: "website/information",
                 element: <WebsiteInformationPage />,
@@ -125,18 +141,34 @@ const router = createBrowserRouter([
                 path: "website/information/gallery",
                 element: <WebsiteGalleryPage />,
             },
+
             {
                 path: "website/products",
-                element: <WebsiteProductsPage />,
+                element: <CatalogCategoriesPage />,
+            },
+            {
+                path: "website/products/category/:categoryId",
+                element: <CatalogCategoriesPage />,
             },
             {
                 path: "website/products/list",
-                element: <ProductsPage />,
+                element: (
+                    <Navigate
+                        to={APP_ROUTES.websiteProducts}
+                        replace
+                    />
+                ),
             },
             {
                 path: "website/products/categories",
-                element: <CategoriesPage />,
+                element: (
+                    <Navigate
+                        to={APP_ROUTES.websiteProducts}
+                        replace
+                    />
+                ),
             },
+
             {
                 path: "website/producers",
                 element: <ProducersPage />,
@@ -149,6 +181,7 @@ const router = createBrowserRouter([
                 path: "website/courses",
                 element: <WebsiteCoursesPage />,
             },
+
             {
                 path: "pages",
                 element: <PagesPage />,
@@ -169,6 +202,7 @@ const router = createBrowserRouter([
                 path: "pages/:pageId/sections/:sectionId/content",
                 element: <SectionContentPage />,
             },
+
             {
                 path: "sections",
                 element: <SectionsPage />,
@@ -181,6 +215,7 @@ const router = createBrowserRouter([
                 path: "sections/:id/edit",
                 element: <EditSectionPage />,
             },
+
             {
                 path: "cards",
                 element: <CardsPage />,
@@ -193,14 +228,32 @@ const router = createBrowserRouter([
                 path: "cards/:id/edit",
                 element: <EditCardPage />,
             },
+
             {
                 path: "type-groups",
                 element: <TypeGroupsPage />,
             },
+
             {
                 path: "app/dashboard",
                 element: <AppDashboardPage />,
-            },         
+            },
+            {
+                path: "app/orders",
+                element: <OrdersPage />,
+            },
+            {
+                path: "app/orders/scanner",
+                element: <OrderScannerPage />,
+            },
+            {
+                path: "app/loyalty",
+                element: <LoyaltyPage />,
+            },
+            {
+                path: "app/customers",
+                element: <CustomersPage />,
+            },
             {
                 path: "app/companies",
                 element: <AppCompaniesPage />,
@@ -209,10 +262,12 @@ const router = createBrowserRouter([
                 path: "app/notifications",
                 element: <AppNotificationsPage />,
             },
+
             {
                 path: "the-alchemist",
                 element: <TheAlchemistPage />,
             },
+
             {
                 path: "products",
                 element: <ProductsPage />,
@@ -225,6 +280,7 @@ const router = createBrowserRouter([
                 path: "products/:id/edit",
                 element: <EditProductPage />,
             },
+
             {
                 path: "categories",
                 element: <CategoriesPage />,
@@ -237,10 +293,12 @@ const router = createBrowserRouter([
                 path: "categories/:id/edit",
                 element: <EditCategoryPage />,
             },
+
             {
                 path: "media-library",
                 element: <MediaLibraryPage />,
             },
+
             {
                 path: "website-pages",
                 element: <PagesPage />,
@@ -257,6 +315,7 @@ const router = createBrowserRouter([
                 path: "website-pages/:id/builder",
                 element: <PageBuilderPage />,
             },
+
             {
                 path: "users",
                 element: <UsersPage />,

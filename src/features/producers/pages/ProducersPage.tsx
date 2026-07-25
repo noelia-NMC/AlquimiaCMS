@@ -23,17 +23,24 @@ export function ProducersPage() {
                 onNameChange={producersManagement.handleNameChange}
                 onSave={() => void producersManagement.handleSave()}
                 onDelete={() => void producersManagement.handleDelete()}
-                onSetStatus={(status) => void producersManagement.handleSetStatus(status)}
-                onToggleActions={() =>
-                    producersManagement.setIsActionsOpen((currentValue) => !currentValue)
+                onSetStatus={(status) =>
+                    void producersManagement.handleSetStatus(status)
                 }
-                onLanguageToggle={() =>
-                    producersManagement.setIsLanguageOpen((currentValue) => !currentValue)
-                }
+                onToggleActions={() => {
+                    producersManagement.setIsActionsOpen(
+                        (currentValue) => !currentValue,
+                    )
+                    producersManagement.setIsLanguageOpen(false)
+                }}
+                onLanguageToggle={() => {
+                    producersManagement.setIsLanguageOpen(
+                        (currentValue) => !currentValue,
+                    )
+                    producersManagement.setIsActionsOpen(false)
+                }}
                 onLanguageSelect={producersManagement.handleLanguageSelect}
                 onMainImageChange={producersManagement.handleMainImageChange}
                 onBannerImageChange={producersManagement.handleBannerImageChange}
-                onStoryVideoChange={producersManagement.handleStoryVideoChange}
             />
         )
     }
@@ -42,20 +49,25 @@ export function ProducersPage() {
         <ProducersListView
             producers={producersManagement.producers}
             totalCount={producersManagement.totalCount}
+            totalPages={producersManagement.totalPages}
             query={producersManagement.query}
-            language={producersManagement.language}
+            filter={producersManagement.filter}
+            page={producersManagement.page}
+            pageSize={producersManagement.pageSize}
             isLoading={producersManagement.isLoading}
             isSaving={producersManagement.isSaving}
-            isLanguageOpen={producersManagement.isLanguageOpen}
             notice={producersManagement.notice}
             onCloseNotice={() => producersManagement.setNotice(null)}
-            onQueryChange={producersManagement.setQuery}
-            onLanguageToggle={() =>
-                producersManagement.setIsLanguageOpen((currentValue) => !currentValue)
+            onQueryChange={producersManagement.handleQueryChange}
+            onFilterChange={producersManagement.handleFilterChange}
+            onPageChange={producersManagement.setPage}
+            onPageSizeChange={producersManagement.handlePageSizeChange}
+            onSelect={(producer) =>
+                void producersManagement.handleSelect(producer)
             }
-            onLanguageSelect={producersManagement.handleLanguageSelect}
-            onSelect={(producer) => void producersManagement.handleSelect(producer)}
-            onDelete={(producer) => producersManagement.handleDeleteFromList(producer)}
+            onDelete={(producer) =>
+                producersManagement.handleDeleteFromList(producer)
+            }
             onCreate={producersManagement.handleCreate}
         />
     )
