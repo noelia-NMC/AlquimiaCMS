@@ -1,201 +1,103 @@
-import { Power, Search, Trash2 } from "lucide-react"
-import type { IamPerson, IamUser } from "../types/user.types"
-import {
-    formatDateTime,
-    getPersonFullName,
-} from "../utils/usersApiHelpers"
-import { UserStatusBadge } from "./UserStatusBadge"
+import { Pencil, Power, Trash2 } from "lucide-react"
+import type { CmsAccessUser } from "../types/user.types"
+import { formatDateTime, getUserFullName } from "../utils/usersApiHelpers"
 
 interface UsersTableProps {
-    users: IamUser[]
-    personsById: Map<string, IamPerson>
-    search: string
-    isLoading?: boolean
-    onSearchChange: (value: string) => void
-    onToggleActive: (user: IamUser) => void
-    onDelete: (user: IamUser) => void
+    users: CmsAccessUser[]
+    isLoading: boolean
+    onEdit: (user: CmsAccessUser) => void
+    onStatus: (user: CmsAccessUser) => void
+    onDelete: (user: CmsAccessUser) => void
 }
 
 export function UsersTable({
     users,
-    personsById,
-    search,
-    isLoading = false,
-    onSearchChange,
-    onToggleActive,
+    isLoading,
+    onEdit,
+    onStatus,
     onDelete,
 }: UsersTableProps) {
     return (
-        <>
-            <div className="flex flex-col gap-3 border-b border-alquimia-border bg-alquimia-white px-5 py-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                    <h2 className="text-base font-bold text-alquimia-black">
-                        Usuarios de acceso
-                    </h2>
-
-                    <p className="mt-1 text-xs font-semibold text-alquimia-muted">
-                        Revisa credenciales, estado y persona vinculada.
-                    </p>
-                </div>
-
-                <label className="relative block w-full md:max-w-sm">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-alquimia-black" />
-
-                    <input
-                        value={search}
-                        onChange={(event) => onSearchChange(event.target.value)}
-                        placeholder="Buscar por usuario, persona o correo"
-                        className="h-10 w-full rounded-xl border border-alquimia-border bg-alquimia-cream/25 pl-10 pr-4 text-sm font-bold text-alquimia-black outline-none transition placeholder:font-semibold placeholder:text-alquimia-muted focus:border-alquimia-gold focus:bg-alquimia-white"
-                    />
-                </label>
-            </div>
-
-            <div className="overflow-x-auto">
-                <table className="w-full min-w-245 border-collapse text-left">
-                    <thead>
-                        <tr className="border-b border-alquimia-border bg-alquimia-cream/25">
-                            <th className="px-5 py-4 text-xs font-bold text-alquimia-black">
-                                Nombre de usuario
-                            </th>
-
-                            <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
-                                Persona
-                            </th>
-
-                            <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
-                                Estado
-                            </th>
-
-                            <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
-                                Verificación
-                            </th>
-
-                            <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
-                                Último ingreso
-                            </th>
-
-                            <th className="px-4 py-4 text-xs font-bold text-alquimia-black">
-                                Creado por
-                            </th>
-
-                            <th className="px-5 py-4 text-right text-xs font-bold text-alquimia-black">
-                                Acciones
-                            </th>
+        <div className="overflow-x-auto">
+            <table className="w-full min-w-[980px] border-collapse">
+                <thead className="bg-alquimia-soft">
+                    <tr className="border-b border-alquimia-border text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-alquimia-black">
+                        <th className="px-5 py-4">Usuario</th>
+                        <th className="px-5 py-4">Contacto</th>
+                        <th className="px-5 py-4">Roles</th>
+                        <th className="px-5 py-4">Estado</th>
+                        <th className="px-5 py-4">Último ingreso</th>
+                        <th className="px-5 py-4 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {isLoading ? (
+                        <tr>
+                            <td colSpan={6} className="px-5 py-14 text-center text-sm text-alquimia-muted">
+                                Cargando usuarios...
+                            </td>
                         </tr>
-                    </thead>
-
-                    <tbody>
-                        {isLoading ? (
-                            <tr>
-                                <td
-                                    colSpan={7}
-                                    className="px-5 py-10 text-center text-sm font-bold text-alquimia-black"
-                                >
-                                    Cargando usuarios...
+                    ) : users.length === 0 ? (
+                        <tr>
+                            <td colSpan={6} className="px-5 py-14 text-center text-sm text-alquimia-muted">
+                                No se encontraron usuarios con los filtros aplicados.
+                            </td>
+                        </tr>
+                    ) : (
+                        users.map((user) => (
+                            <tr key={user.id} className="border-b border-alquimia-border/80 transition last:border-b-0 hover:bg-alquimia-cream/40">
+                                <td className="px-5 py-4 align-top">
+                                    <p className="text-[14px] font-semibold text-alquimia-black">
+                                        {getUserFullName(user.firstName, user.lastName)}
+                                    </p>
+                                    <p className="mt-1 text-[12px] text-alquimia-muted">@{user.username}</p>
+                                </td>
+                                <td className="px-5 py-4 align-top">
+                                    <p className="text-[13px] text-alquimia-black">{user.email}</p>
+                                    <p className="mt-1 text-[12px] text-alquimia-muted">{user.phone || "Sin teléfono"}</p>
+                                </td>
+                                <td className="px-5 py-4 align-top">
+                                    <div className="flex max-w-xs flex-wrap gap-1.5">
+                                        {user.roles.length > 0 ? (
+                                            user.roles.map((role) => (
+                                                <span key={role.id} className="rounded-full border border-alquimia-border bg-alquimia-white px-2.5 py-1 text-[11px] font-semibold text-alquimia-black">
+                                                    {role.name || role.code}
+                                                </span>
+                                            ))
+                                        ) : (
+                                            <span className="text-[12px] text-alquimia-muted">Sin roles asignados</span>
+                                        )}
+                                    </div>
+                                </td>
+                                <td className="px-5 py-4 align-top">
+                                    <span className={`inline-flex rounded-full px-3 py-1 text-[11px] font-semibold ${user.isActive ? "bg-emerald-50 text-emerald-700" : "bg-alquimia-soft text-alquimia-muted"}`}>
+                                        {user.isActive ? "Activo" : "Inactivo"}
+                                    </span>
+                                </td>
+                                <td className="px-5 py-4 align-top text-[12px] text-alquimia-muted">
+                                    {formatDateTime(user.lastLogin)}
+                                </td>
+                                <td className="px-5 py-4 align-top">
+                                    <div className="flex items-center justify-end gap-4">
+                                        <button type="button" onClick={() => onEdit(user)} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-alquimia-black transition hover:text-alquimia-gold">
+                                            <Pencil size={14} />
+                                            Editar
+                                        </button>
+                                        <button type="button" onClick={() => onStatus(user)} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-alquimia-black transition hover:text-alquimia-gold">
+                                            <Power size={14} />
+                                            {user.isActive ? "Desactivar" : "Activar"}
+                                        </button>
+                                        <button type="button" onClick={() => onDelete(user)} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-alquimia-danger transition hover:brightness-90">
+                                            <Trash2 size={14} />
+                                            Eliminar
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
-                        ) : null}
-
-                        {!isLoading && users.length === 0 ? (
-                            <tr>
-                                <td
-                                    colSpan={7}
-                                    className="px-5 py-10 text-center text-sm font-bold text-alquimia-black"
-                                >
-                                    No hay usuarios para mostrar.
-                                </td>
-                            </tr>
-                        ) : null}
-
-                        {!isLoading
-                            ? users.map((user) => {
-                                const person = personsById.get(user.personId)
-
-                                return (
-                                    <tr
-                                        key={user.id}
-                                        className="border-b border-alquimia-border/70 transition hover:bg-alquimia-cream/25"
-                                    >
-                                        <td className="px-5 py-4">
-                                            <p className="text-sm font-bold text-alquimia-black">
-                                                {user.username || "Sin nombre de usuario"}
-                                            </p>
-
-                                            <p className="mt-1 text-xs font-semibold text-alquimia-muted">
-                                                Creado:{" "}
-                                                {formatDateTime(user.createdAt)}
-                                            </p>
-                                        </td>
-
-                                        <td className="px-4 py-4">
-                                            <p className="text-sm font-bold text-alquimia-black">
-                                                {getPersonFullName(person)}
-                                            </p>
-
-                                            <p className="mt-1 text-xs font-semibold text-alquimia-muted">
-                                                {person?.email || "Sin correo"}
-                                            </p>
-                                        </td>
-
-                                        <td className="px-4 py-4">
-                                            <UserStatusBadge
-                                                active={user.isActive}
-                                            />
-                                        </td>
-
-                                        <td className="px-4 py-4">
-                                            <span
-                                                className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${user.isVerified
-                                                        ? "bg-alquimia-success/10 text-alquimia-success"
-                                                        : "bg-alquimia-cream text-alquimia-black"
-                                                    }`}
-                                            >
-                                                {user.isVerified
-                                                    ? "Verificado"
-                                                    : "No verificado"}
-                                            </span>
-                                        </td>
-
-                                        <td className="px-4 py-4 text-sm font-semibold text-alquimia-black">
-                                            {formatDateTime(user.lastLogin)}
-                                        </td>
-
-                                        <td className="px-4 py-4 text-sm font-semibold text-alquimia-black">
-                                            {user.createdBy || "Sin registro"}
-                                        </td>
-
-                                        <td className="px-5 py-4">
-                                            <div className="flex items-center justify-end gap-4">
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        onToggleActive(user)
-                                                    }
-                                                    className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-black transition hover:text-alquimia-gold"
-                                                >
-                                                    <Power className="h-3.5 w-3.5" />
-                                                    {user.isActive
-                                                        ? "Desactivar"
-                                                        : "Activar"}
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onDelete(user)}
-                                                    className="inline-flex items-center gap-1 text-xs font-bold text-alquimia-danger transition hover:brightness-90"
-                                                >
-                                                    <Trash2 className="h-3.5 w-3.5" />
-                                                    Eliminar
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )
-                            })
-                            : null}
-                    </tbody>
-                </table>
-            </div>
-        </>
+                        ))
+                    )}
+                </tbody>
+            </table>
+        </div>
     )
 }

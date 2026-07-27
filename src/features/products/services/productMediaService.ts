@@ -1,56 +1,57 @@
 import { apiClient } from "../../../services/apiClient"
-import type { ProductPayload } from "../types/product.types"
+import type {
+    ApiResponse,
+    MediaAssetResponse,
+    ProductDetailResponse,
+    ProductMediaAttachRequest,
+    ProductMediaResponse,
+    ProductMediaRole,
+} from "../types/product.types"
+import { validateProductMediaFile } from "../utils/productValidation"
 
-interface ApiResponse<T> {
-    success: boolean
-    code: string
-    message: string
-    data: T
-    timestamp: string
+const MEDIA_ASSETS_ENDPOINT = "/api/v1/cms/media/assets"
+const PRODUCTS_ENDPOINT = "/api/v1/cms/products"
+
+export interface ProductMediaUploadOptions {
+    folder?: string
+    altText?: string
+    caption?: string
 }
 
-interface MediaAssetResponse {
-    id: string
-    mediaType: string
-    storageProvider: string
-    bucketName: string
-    objectKey: string
-    url: string
-    fileName: string
-    originalFileName: string
-    mimeType: string
-    sizeBytes: number
-    width: number | null
-    height: number | null
-    durationSeconds: number | null
-    posterMediaAssetId: string | null
-    posterUrl: string | null
-    altText: string | null
-    caption: string | null
-    isPublic: boolean
-    isActive: boolean
+export interface ProductMediaReplaceOptions extends ProductMediaUploadOptions {
+    displayOrder?: number
+    previousProductMediaId?: string | null
 }
 
-export type ProductImageRole = "MAIN" | "GALLERY" | "THUMBNAIL" | "BANNER"
-
-export interface ProductMediaRecord {
-    id: string
-    imageRole: ProductImageRole
-    displayOrder: number
-    isActive: boolean
-    media: MediaAssetResponse
+function cleanOptionalText(value?: string) {
+    const cleanValue = value?.trim()
+    return cleanValue || undefined
 }
 
-async function uploadMediaAsset(file: File) {
+export async function uploadMediaAsset(
+    file: File,
+    options: ProductMediaUploadOptions = {},
+) {
+    const validationError = validateProductMediaFile(file)
+
+    if (validationError) {
+        throw new Error(validationError)
+    }
+
     const formData = new FormData()
     formData.append("file", file)
 
     const response = await apiClient.post<ApiResponse<MediaAssetResponse>>(
-        "/api/v1/cms/media/assets/upload",
+        `${MEDIA_ASSETS_ENDPOINT}/upload`,
         formData,
         {
             headers: {
                 "Content-Type": "multipart/form-data",
+            },
+            params: {
+                folder: cleanOptionalText(options.folder) ?? "products",
+                altText: cleanOptionalText(options.altText),
+                caption: cleanOptionalText(options.caption),
             },
         },
     )
@@ -58,31 +59,24 @@ async function uploadMediaAsset(file: File) {
     return response.data.data
 }
 
-async function attachMediaToProduct(
+export async function attachMediaToProduct(
     productId: string,
-    mediaAssetId: string,
-    imageRole: ProductImageRole,
-    displayOrder: number,
+    request: ProductMediaAttachRequest,
 ) {
-    const response = await apiClient.post<ApiResponse<ProductMediaRecord>>(
-        `/api/v1/cms/products/${productId}/media`,
-        {
-            mediaAssetId,
-            imageRole,
-            displayOrder,
-            isActive: true,
-        },
+    const response = await apiClient.post<ApiResponse<ProductMediaResponse>>(
+        `${PRODUCTS_ENDPOINT}/${productId}/media`,
+        request,
     )
 
     return response.data.data
 }
 
 export async function getProductMediaAssets(productId: string) {
-    const response = await apiClient.get<ApiResponse<ProductMediaRecord[]>>(
-        `/api/v1/cms/products/${productId}/media`,
+    const response = await apiClient.get<ApiResponse<ProductDetailResponse>>(
+        `${PRODUCTS_ENDPOINT}/${productId}`,
     )
 
-    return response.data.data
+    return response.data.data.mediaItems ?? []
 }
 
 export async function removeMediaFromProduct(
@@ -90,21 +84,48 @@ export async function removeMediaFromProduct(
     productMediaId: string,
 ) {
     await apiClient.delete(
-        `/api/v1/cms/products/${productId}/media/${productMediaId}`,
+        `${PRODUCTS_ENDPOINT}/${productId}/media/${productMediaId}`,
     )
 }
 
-export async function uploadProductImages(
+export async function uploadAndAttachProductMedia(
     productId: string,
-    payload: ProductPayload,
+    file: File,
+    imageRole: ProductMediaRole,
+    options: ProductMediaUploadOptions & { displayOrder?: number } = {},
 ) {
-    if (payload.mainImage?.file) {
-        const media = await uploadMediaAsset(payload.mainImage.file)
-        await attachMediaToProduct(productId, media.id, "MAIN", 0)
+    const mediaAsset = await uploadMediaAsset(file, options)
+
+    return attachMediaToProduct(productId, {
+        mediaAssetId: mediaAsset.id,
+        imageRole,
+        displayOrder: Math.max(0, Math.trunc(options.displayOrder ?? 0)),
+        isActive: true,
+    })
+}
+
+export async function replaceProductMedia(
+    productId: string,
+    file: File,
+    imageRole: ProductMediaRole,
+    options: ProductMediaReplaceOptions = {},
+) {
+    const attachedMedia = await uploadAndAttachProductMedia(
+        productId,
+        file,
+        imageRole,
+        options,
+    )
+
+    if (
+        options.previousProductMediaId &&
+        options.previousProductMediaId !== attachedMedia.id
+    ) {
+        await removeMediaFromProduct(
+            productId,
+            options.previousProductMediaId,
+        )
     }
 
-    if (payload.hoverImage?.file) {
-        const media = await uploadMediaAsset(payload.hoverImage.file)
-        await attachMediaToProduct(productId, media.id, "GALLERY", 1)
-    }
+    return attachedMedia
 }

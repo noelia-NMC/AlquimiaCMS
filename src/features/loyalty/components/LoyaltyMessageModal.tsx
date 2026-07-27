@@ -62,8 +62,18 @@ export function LoyaltyMessageModal({
               : "bg-red-100 text-red-700"
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-alquimia-black/40 px-4">
-            <section className="w-full max-w-md rounded-2xl bg-alquimia-white p-6 shadow-xl">
+        <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-alquimia-black/40 px-4"
+            onMouseDown={(event) => {
+                if (event.target === event.currentTarget) onClose()
+            }}
+        >
+            <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="loyalty-message-title"
+                className="w-full max-w-md rounded-2xl bg-alquimia-white p-6 shadow-xl"
+            >
                 <div className="flex items-start justify-between gap-4">
                     <div
                         className={`flex h-12 w-12 items-center justify-center rounded-xl ${iconClassName}`}
@@ -81,7 +91,10 @@ export function LoyaltyMessageModal({
                     </button>
                 </div>
 
-                <h2 className="mt-5 text-xl font-semibold text-alquimia-black">
+                <h2
+                    id="loyalty-message-title"
+                    className="mt-5 text-xl font-semibold text-alquimia-black"
+                >
                     {title}
                 </h2>
 

@@ -5,6 +5,8 @@ export interface AuthMenuItem {
     title: string
     subtitle?: string
     path: string
+    section?: string
+    sortOrder?: number
     children?: AuthMenuItem[]
     [key: string]: unknown
 }
@@ -39,5 +41,21 @@ export interface LoginApiResponse {
     code?: string
     message?: string
     data?: LoginApiData
+    timestamp?: string
+}
+
+export interface AuthMeApiData {
+    userId: string
+    username: string
+    email: string
+    roles: AuthRole[]
+    menus: AuthMenuItem[]
+}
+
+export interface AuthMeApiResponse {
+    success: boolean
+    code?: string
+    message?: string
+    data?: AuthMeApiData
     timestamp?: string
 }

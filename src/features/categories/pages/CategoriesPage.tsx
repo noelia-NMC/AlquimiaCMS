@@ -1,33 +1,71 @@
 import { CategoryDetailView } from "../components/general/CategoryDetailView"
 import { CategoriesListView } from "../components/general/CategoriesListView"
 import { useCategoriesManagement } from "../hooks/useCategoriesManagement"
+import type { CategoriesInitialMode } from "../hooks/useCategoriesManagement"
 
-export function CategoriesPage() {
-    const categoriesManagement = useCategoriesManagement()
+interface CategoriesPageProps {
+    initialMode?: CategoriesInitialMode
+    categoryId?: string
+    initialParentId?: string
+    onExit?: () => void
+}
+
+export function CategoriesPage({
+    initialMode = "list",
+    categoryId,
+    initialParentId,
+    onExit,
+}: CategoriesPageProps) {
+    const categoriesManagement = useCategoriesManagement({
+        initialMode,
+        categoryId,
+        initialParentId,
+        onExit,
+    })
 
     if (categoriesManagement.viewMode === "detail") {
+        if (categoriesManagement.isLoading) {
+            return (
+                <section className="flex min-h-[320px] items-center justify-center font-alquimia-sans">
+                    <p className="text-[13px] font-medium text-alquimia-muted">
+                        Cargando categoría...
+                    </p>
+                </section>
+            )
+        }
+
         return (
             <CategoryDetailView
                 draft={categoriesManagement.draft}
-                parentCategoryOptions={categoriesManagement.parentCategoryOptions}
+                parentCategoryOptions={
+                    categoriesManagement.parentCategoryOptions
+                }
                 language={categoriesManagement.language}
                 isCreating={categoriesManagement.isCreating}
                 isSaving={categoriesManagement.isSaving}
                 isLanguageOpen={categoriesManagement.isLanguageOpen}
                 error={categoriesManagement.formError}
                 notice={categoriesManagement.notice}
-                onCloseNotice={() => categoriesManagement.setNotice(null)}
+                onCloseNotice={categoriesManagement.handleCloseNotice}
                 onBack={categoriesManagement.handleBack}
                 onDraftChange={categoriesManagement.handleDraftChange}
-                onLocalizedChange={categoriesManagement.handleLocalizedChange}
+                onLocalizedChange={
+                    categoriesManagement.handleLocalizedChange
+                }
                 onNameChange={categoriesManagement.handleNameChange}
                 onSave={() => void categoriesManagement.handleSave()}
                 onDelete={() => void categoriesManagement.handleDelete()}
                 onLanguageToggle={() =>
-                    categoriesManagement.setIsLanguageOpen((currentValue) => !currentValue)
+                    categoriesManagement.setIsLanguageOpen(
+                        (currentValue) => !currentValue,
+                    )
                 }
-                onLanguageSelect={categoriesManagement.handleLanguageSelect}
-                onMainImageChange={categoriesManagement.handleMainImageChange}
+                onLanguageSelect={
+                    categoriesManagement.handleLanguageSelect
+                }
+                onMainImageChange={
+                    categoriesManagement.handleMainImageChange
+                }
             />
         )
     }
@@ -36,20 +74,25 @@ export function CategoriesPage() {
         <CategoriesListView
             categories={categoriesManagement.categories}
             totalCount={categoriesManagement.totalCount}
+            totalPages={categoriesManagement.totalPages}
             query={categoriesManagement.query}
-            language={categoriesManagement.language}
+            filter={categoriesManagement.filter}
+            page={categoriesManagement.page}
+            pageSize={categoriesManagement.pageSize}
             isLoading={categoriesManagement.isLoading}
             isSaving={categoriesManagement.isSaving}
-            isLanguageOpen={categoriesManagement.isLanguageOpen}
             notice={categoriesManagement.notice}
-            onCloseNotice={() => categoriesManagement.setNotice(null)}
-            onQueryChange={categoriesManagement.setQuery}
-            onLanguageToggle={() =>
-                categoriesManagement.setIsLanguageOpen((currentValue) => !currentValue)
+            onCloseNotice={categoriesManagement.handleCloseNotice}
+            onQueryChange={categoriesManagement.handleQueryChange}
+            onFilterChange={categoriesManagement.handleFilterChange}
+            onPageChange={categoriesManagement.setPage}
+            onPageSizeChange={categoriesManagement.handlePageSizeChange}
+            onSelect={(category) =>
+                void categoriesManagement.handleSelect(category)
             }
-            onLanguageSelect={categoriesManagement.handleLanguageSelect}
-            onSelect={(category) => void categoriesManagement.handleSelect(category)}
-            onDelete={(category) => void categoriesManagement.handleDeleteFromList(category)}
+            onDelete={(category) =>
+                categoriesManagement.handleDeleteFromList(category)
+            }
             onCreate={categoriesManagement.handleCreate}
         />
     )

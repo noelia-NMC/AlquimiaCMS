@@ -1,820 +1,857 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react";
+import type {
+  CommercePage,
+  ProductDetailResponse,
+  ProductLanguage,
+  ProductListParams,
+  ProductPayload,
+  ProductStatus,
+  ProductSummaryResponse,
+} from "../types/product.types";
 import {
-    archiveProduct,
-    createProduct,
-    deleteProduct,
-    getProductById,
-    getProductCategories,
-    getProductProducers,
-    getProducts,
-    mapProductToPayload,
-    publishProduct,
-    unpublishProduct,
-    updateProduct,
-    removeProductMedia,
-} from "../services/productsService"
+  archiveProduct,
+  createProduct,
+  deleteProduct,
+  getProductById,
+  getProductCategories,
+  getProductProducers,
+  getProducts,
+  publishProduct,
+  unpublishProduct,
+  updateProduct,
+  upsertProductTranslation,
+} from "../services/productsService";
 import {
-    createEmptyAttributePayload,
-    createProductAttribute,
-    deleteProductAttribute,
-    getProductAttributes,
-    type ProductAttributePayload,
-    type ProductAttributeRecord,
-    updateProductAttribute,
-} from "../services/productAttributeService"
-import type { ProductOfferRecord } from "../services/productOfferService"
-import {
-    type ProductCategoryOption,
-    type ProductLanguage,
-    type ProductPayload,
-    type ProductProducerOption,
-    type ProductRecord,
-    type ProductStatus,
-} from "../types/product.types"
-import {
-    createEmptyProductPayload,
-    createImageFromFile,
-    createProductSku,
-    createProductSlug,
-    normalizeProductPayload,
-    syncProductLanguageFields,
-} from "../utils/productHelpers"
-import { validateProductPayload } from "../utils/productValidation"
-import { useProductOffersManagement } from "./useProductOffersManagement"
-import { useProductRelatedManagement } from "./useProductRelatedManagement"
-import { useProductVariantsManagement } from "./useProductVariantsManagement"
+  createEmptyProductPayload,
+  createProductRequest,
+  createProductSlug,
+  createProductSku,
+  createProductTranslationRequest,
+  hasProductTranslation,
+  mapProductToPayload,
+  normalizeProductPayload,
+} from "../utils/productHelpers";
+import { validateProductPayload } from "../utils/productValidation";
+import { useProductAttributesManagement } from "./useProductAttributesManagement";
+import { useProductLoyaltyManagement } from "./useProductLoyaltyManagement";
+import { useProductOffersManagement } from "./useProductOffersManagement";
+import { useProductOptionGroupsManagement } from "./useProductOptionGroupsManagement";
+import { useProductRelatedManagement } from "./useProductRelatedManagement";
+import { useProductSecondaryCategoriesManagement } from "./useProductSecondaryCategoriesManagement";
+import { useProductVariantsManagement } from "./useProductVariantsManagement";
 
-type ProductsViewMode = "list" | "detail"
-type ProductNoticeType = "success" | "error"
+export type ProductsViewMode = "list" | "detail";
+export type ProductNoticeType = "success" | "error";
 
 export interface ProductNotice {
-    type: ProductNoticeType
-    message: string
+  type: ProductNoticeType;
+  message: string;
 }
 
-function getErrorMessage(error: unknown) {
-    if (typeof error === "object" && error !== null && "response" in error) {
-        const response = error.response as {
-            data?: {
-                message?: string
-            }
-            status?: number
-        }
+const initialListParams: Required<
+  Pick<ProductListParams, "page" | "size" | "sortBy" | "sortDir">
+> = {
+  page: 0,
+  size: 10,
+  sortBy: "createdAt",
+  sortDir: "desc",
+};
 
-        if (response.data?.message) {
-            return response.data.message
-        }
-
-        if (response.status === 401) {
-            return "Tu sesión venció o no estás autenticada."
-        }
-
-        if (response.status === 403) {
-            return "No tienes permisos para administrar productos."
-        }
-
-        if (response.status === 409) {
-            return "Ya existe un registro con esos datos."
-        }
-    }
-
-    if (error instanceof Error) {
-        return error.message
-    }
-
-    return "Ocurrió un error inesperado."
+function createEmptyProductPage(): CommercePage<ProductSummaryResponse> {
+  return {
+    items: [],
+    page: 0,
+    size: initialListParams.size,
+    totalElements: 0,
+    totalPages: 0,
+    first: true,
+    last: true,
+  };
 }
 
-export function useProductsManagement() {
-    const [products, setProducts] = useState<ProductRecord[]>([])
-    const [categories, setCategories] = useState<ProductCategoryOption[]>([])
-    const [producers, setProducers] = useState<ProductProducerOption[]>([])
-    const [attributes, setAttributes] = useState<ProductAttributeRecord[]>([])
+function getResponseMessage(error: unknown) {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return null;
+  }
 
-    const [attributeDraft, setAttributeDraft] = useState<ProductAttributePayload>(() =>
-        createEmptyAttributePayload(),
-    )
-    const [editingAttributeId, setEditingAttributeId] = useState<string | null>(null)
-    const [mediaIdsToRemove, setMediaIdsToRemove] = useState<string[]>([])
-    const [query, setQuery] = useState("")
-    const [language, setLanguage] = useState<ProductLanguage>("es")
-    const [viewMode, setViewMode] = useState<ProductsViewMode>("list")
-    const [selectedProductId, setSelectedProductId] = useState<string | null>(null)
-    const [draft, setDraft] = useState<ProductPayload>(() => createEmptyProductPayload())
-    const [isCreating, setIsCreating] = useState(false)
-    const [isLoading, setIsLoading] = useState(true)
-    const [isSaving, setIsSaving] = useState(false)
-    const [isActionsOpen, setIsActionsOpen] = useState(false)
-    const [isLanguageOpen, setIsLanguageOpen] = useState(false)
-    const [formError, setFormError] = useState("")
-    const [formSuccess, setFormSuccess] = useState("")
-    const [notice, setNotice] = useState<ProductNotice | null>(null)
+  const response = error.response as {
+    data?: {
+      message?: unknown;
+      errors?: unknown;
+    };
+    status?: number;
+  };
 
-    function showNotice(type: ProductNoticeType, message: string) {
-        setNotice({ type, message })
+  if (
+    typeof response.data?.message === "string" &&
+    response.data.message.trim()
+  ) {
+    return response.data.message;
+  }
 
-        if (type === "success") {
-            setFormError("")
-            setFormSuccess(message)
-        } else {
-            setFormSuccess("")
-            setFormError(message)
+  if (Array.isArray(response.data?.errors)) {
+    const firstError = response.data.errors.find(
+      (item): item is string =>
+        typeof item === "string" && Boolean(item.trim()),
+    );
+
+    if (firstError) {
+      return firstError;
+    }
+  }
+
+  if (response.status === 400) {
+    return "Revisa los datos ingresados antes de continuar.";
+  }
+
+  if (response.status === 401) {
+    return "Tu sesión venció o no estás autenticada.";
+  }
+
+  if (response.status === 403) {
+    return "No tienes permisos para administrar productos.";
+  }
+
+  if (response.status === 404) {
+    return "El producto solicitado ya no está disponible.";
+  }
+
+  if (response.status === 409) {
+    return "Ya existe un producto con esos datos.";
+  }
+
+  return null;
+}
+
+export function getProductErrorMessage(error: unknown) {
+  const responseMessage = getResponseMessage(error);
+
+  if (responseMessage) {
+    return responseMessage;
+  }
+
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+
+  return "Ocurrió un error inesperado. Intenta nuevamente.";
+}
+
+export type ProductsInitialMode = "list" | "create" | "edit";
+
+interface UseProductsManagementOptions {
+  initialMode?: ProductsInitialMode;
+  productId?: string;
+  initialCategoryId?: string;
+  onExit?: () => void;
+}
+
+export function useProductsManagement({
+  initialMode = "list",
+  productId,
+  initialCategoryId = "",
+  onExit,
+}: UseProductsManagementOptions = {}) {
+  const [productPage, setProductPage] = useState<
+    CommercePage<ProductSummaryResponse>
+  >(() => createEmptyProductPage());
+  const [availableRelatedProducts, setAvailableRelatedProducts] = useState<
+    ProductSummaryResponse[]
+  >([]);
+  const [categories, setCategories] = useState<
+    Awaited<ReturnType<typeof getProductCategories>>
+  >([]);
+  const [producers, setProducers] = useState<
+    Awaited<ReturnType<typeof getProductProducers>>
+  >([]);
+  const isCategoryContext = Boolean(initialCategoryId);
+  const contextualCategoryId = initialCategoryId || undefined;
+
+  const [listParams, setListParams] = useState<ProductListParams>({
+    ...initialListParams,
+    primaryCategoryId: contextualCategoryId,
+  });
+  const [query, setQueryValue] = useState("");
+  const [language, setLanguage] = useState<ProductLanguage>("en");
+  const [viewMode, setViewMode] = useState<ProductsViewMode>(
+    initialMode === "list" ? "list" : "detail",
+  );
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(
+    initialMode === "edit" ? productId || null : null,
+  );
+  const [selectedProduct, setSelectedProduct] =
+    useState<ProductDetailResponse | null>(null);
+  const [
+    selectedProductHadSpanishTranslation,
+    setSelectedProductHadSpanishTranslation,
+  ] = useState(false);
+  const [draft, setDraft] = useState<ProductPayload>(() => ({
+    ...createEmptyProductPayload(),
+    primaryCategoryId: initialCategoryId,
+  }));
+  const [isCreating, setIsCreating] = useState(initialMode === "create");
+  const [isLoadingProducts, setIsLoadingProducts] = useState(true);
+  const [isLoadingProduct, setIsLoadingProduct] = useState(false);
+  const [isLoadingOptions, setIsLoadingOptions] = useState(true);
+  const [isSavingProduct, setIsSavingProduct] = useState(false);
+  const [deletingProductId, setDeletingProductId] = useState<string | null>(
+    null,
+  );
+  const [isActionsOpen, setIsActionsOpen] = useState(false);
+  const [isLanguageOpen, setIsLanguageOpen] = useState(false);
+  const [notice, setNotice] = useState<ProductNotice | null>(null);
+
+  function showNotice(type: ProductNoticeType, message: string) {
+    setNotice({ type, message });
+  }
+
+  async function refreshProducts() {
+    setIsLoadingProducts(true);
+
+    try {
+      const response = await getProducts({
+        ...listParams,
+        primaryCategoryId:
+          contextualCategoryId || listParams.primaryCategoryId,
+      });
+      setProductPage(response);
+      return response;
+    } catch (error) {
+      showNotice("error", getProductErrorMessage(error));
+      return null;
+    } finally {
+      setIsLoadingProducts(false);
+    }
+  }
+
+  async function refreshSelectedProduct() {
+    if (!selectedProductId) {
+      return null;
+    }
+
+    try {
+      const detail = await getProductById(selectedProductId);
+      applyProductDetail(detail);
+      return detail;
+    } catch (error) {
+      showNotice("error", getProductErrorMessage(error));
+      return null;
+    }
+  }
+
+  const variantsManagement = useProductVariantsManagement({
+    productSku: draft.sku,
+    onRefreshProducts: async () => {
+      await refreshProducts();
+    },
+    onRefreshProduct: async () => {
+      await refreshSelectedProduct();
+    },
+    onNotice: showNotice,
+    getErrorMessage: getProductErrorMessage,
+  });
+
+  const attributesManagement = useProductAttributesManagement({
+    onRefreshProduct: async () => {
+      await refreshSelectedProduct();
+    },
+    onNotice: showNotice,
+    getErrorMessage: getProductErrorMessage,
+  });
+
+  const offersManagement = useProductOffersManagement({
+    onRefreshProduct: async () => {
+      await refreshSelectedProduct();
+    },
+    onNotice: showNotice,
+    getErrorMessage: getProductErrorMessage,
+  });
+
+  const relatedManagement = useProductRelatedManagement({
+    onRefreshProduct: async () => {
+      await refreshSelectedProduct();
+    },
+    onNotice: showNotice,
+    getErrorMessage: getProductErrorMessage,
+  });
+
+  const secondaryCategoriesManagement = useProductSecondaryCategoriesManagement(
+    {
+      onRefreshProduct: async () => {
+        await refreshSelectedProduct();
+      },
+      onNotice: showNotice,
+      getErrorMessage: getProductErrorMessage,
+    },
+  );
+
+  const loyaltyManagement = useProductLoyaltyManagement({
+    onRefreshProduct: async () => {
+      await refreshSelectedProduct();
+    },
+    onNotice: showNotice,
+    getErrorMessage: getProductErrorMessage,
+  });
+
+  const optionGroupsManagement = useProductOptionGroupsManagement({
+    onRefreshProduct: async () => {
+      await refreshSelectedProduct();
+    },
+    onNotice: showNotice,
+    getErrorMessage: getProductErrorMessage,
+  });
+
+  function applyProductDetail(detail: ProductDetailResponse) {
+    setSelectedProduct(detail);
+    setSelectedProductId(detail.id);
+    setDraft(mapProductToPayload(detail));
+    setSelectedProductHadSpanishTranslation(
+      (detail.translations ?? []).some(
+        (translation) => translation.languageCode.toLowerCase() === "es",
+      ),
+    );
+  }
+
+  async function loadProductOptions() {
+    setIsLoadingOptions(true);
+
+    try {
+      const [categoryItems, producerItems] = await Promise.all([
+        getProductCategories(),
+        getProductProducers(),
+      ]);
+
+      setCategories(categoryItems);
+      setProducers(producerItems);
+    } catch (error) {
+      setCategories([]);
+      setProducers([]);
+      showNotice("error", getProductErrorMessage(error));
+    } finally {
+      setIsLoadingOptions(false);
+    }
+  }
+
+  async function loadAvailableRelatedProducts() {
+    try {
+      const firstPage = await getProducts({
+        page: 0,
+        size: 100,
+        sortBy: "name",
+        sortDir: "asc",
+      });
+      const items = [...firstPage.items];
+
+      for (let page = 1; page < firstPage.totalPages; page += 1) {
+        const response = await getProducts({
+          page,
+          size: 100,
+          sortBy: "name",
+          sortDir: "asc",
+        });
+        items.push(...response.items);
+      }
+
+      setAvailableRelatedProducts(items);
+      return items;
+    } catch {
+      setAvailableRelatedProducts([]);
+      return [];
+    }
+  }
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(
+      () => {
+        void refreshProducts();
+      },
+      query ? 300 : 0,
+    );
+
+    return () => window.clearTimeout(timeoutId);
+  }, [listParams]);
+
+  useEffect(() => {
+    void loadProductOptions();
+  }, []);
+
+  useEffect(() => {
+    setListParams((currentParams) => ({
+      ...currentParams,
+      primaryCategoryId: initialCategoryId || undefined,
+      page: 0,
+    }));
+  }, [initialCategoryId]);
+
+  useEffect(() => {
+    if (initialMode !== "create") {
+      return;
+    }
+
+    resetProductWorkspace();
+    setDraft((currentDraft) => ({
+      ...currentDraft,
+      primaryCategoryId: initialCategoryId,
+    }));
+    setLanguage("en");
+    setIsCreating(true);
+    setIsLoadingProduct(false);
+    setViewMode("detail");
+  }, [initialMode, initialCategoryId]);
+
+  useEffect(() => {
+    if (initialMode !== "edit") {
+      return;
+    }
+
+    if (!productId) {
+      showNotice("error", "No se encontró el producto que deseas editar.");
+      return;
+    }
+
+    void openProductWorkspace(productId);
+  }, [initialMode, productId]);
+
+  const products = productPage.items;
+  const filteredAvailableRelatedProducts = useMemo(
+    () =>
+      availableRelatedProducts.filter(
+        (product) => product.id !== selectedProductId,
+      ),
+    [availableRelatedProducts, selectedProductId],
+  );
+
+  function closeMenus() {
+    setIsActionsOpen(false);
+    setIsLanguageOpen(false);
+  }
+
+  function clearProductSections() {
+    variantsManagement.clearVariants();
+    attributesManagement.clearAttributes();
+    offersManagement.clearOffers();
+    relatedManagement.clearRelatedProducts();
+    secondaryCategoriesManagement.clearSecondaryCategories();
+    loyaltyManagement.clearProductLoyalty();
+    optionGroupsManagement.clearProductOptionGroups();
+  }
+
+  function resetProductWorkspace() {
+    setSelectedProductId(null);
+    setSelectedProduct(null);
+    setSelectedProductHadSpanishTranslation(false);
+    setDraft({
+      ...createEmptyProductPayload(),
+      primaryCategoryId: initialCategoryId,
+    });
+    setIsCreating(false);
+    closeMenus();
+    clearProductSections();
+  }
+
+  function handleCreate() {
+    resetProductWorkspace();
+    setDraft((currentDraft) => ({
+      ...currentDraft,
+      primaryCategoryId: initialCategoryId,
+    }));
+    setLanguage("en");
+    setIsCreating(true);
+    setNotice(null);
+    setViewMode("detail");
+  }
+
+  async function openProductWorkspace(productId: string) {
+    setIsLoadingProduct(true);
+    setNotice(null);
+    closeMenus();
+    clearProductSections();
+
+    try {
+      const detail = await getProductById(productId);
+      applyProductDetail(detail);
+      setIsCreating(false);
+      setViewMode("detail");
+      return true;
+    } catch (error) {
+      showNotice("error", getProductErrorMessage(error));
+      return false;
+    } finally {
+      setIsLoadingProduct(false);
+    }
+  }
+
+  async function handleSelect(product: ProductSummaryResponse) {
+    return openProductWorkspace(product.id);
+  }
+
+  async function handleOpenRelatedProduct(productId: string) {
+    return openProductWorkspace(productId);
+  }
+
+  function handleBack() {
+    if (initialMode !== "list" && onExit) {
+      resetProductWorkspace();
+      setNotice(null);
+      onExit();
+      return;
+    }
+
+    setViewMode("list");
+    resetProductWorkspace();
+    setNotice(null);
+  }
+
+  function handleDraftChange<K extends keyof ProductPayload>(
+    field: K,
+    value: ProductPayload[K],
+  ) {
+    setDraft((currentDraft) => ({
+      ...currentDraft,
+      [field]: value,
+    }));
+  }
+
+  function handleLocalizedChange(
+    field: "slug" | "name" | "shortDescription" | "description" | "content",
+    selectedLanguage: ProductLanguage,
+    value: string,
+  ) {
+    setDraft((currentDraft) => {
+      const nextDraft: ProductPayload = {
+        ...currentDraft,
+        [field]: {
+          ...currentDraft[field],
+          [selectedLanguage]:
+            field === "slug" ? createProductSlug(value) : value,
+        },
+      };
+
+      if (field === "name") {
+        const currentName = currentDraft.name[selectedLanguage];
+        const currentSlug = currentDraft.slug[selectedLanguage];
+        const slugWasAutomatic =
+          !currentSlug.trim() || currentSlug === createProductSlug(currentName);
+
+        if (slugWasAutomatic) {
+          nextDraft.slug = {
+            ...currentDraft.slug,
+            [selectedLanguage]: createProductSlug(value),
+          };
         }
-    }
+      }
 
-    async function loadProducts() {
-        setIsLoading(true)
+      return nextDraft;
+    });
+  }
 
-        try {
-            const response = await getProducts()
-            setProducts(response)
-        } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsLoading(false)
-        }
-    }
+  function handleLanguageSelect(selectedLanguage: ProductLanguage) {
+    setLanguage(selectedLanguage);
+    closeMenus();
+  }
 
-    const variantsManagement = useProductVariantsManagement({
-        productSku: draft.sku,
-        onRefreshProducts: loadProducts,
-        onNotice: showNotice,
-        getErrorMessage,
-    })
+  function setQuery(value: string) {
+    setQueryValue(value);
+    setListParams((currentParams) => ({
+      ...currentParams,
+      search: value.trim() || undefined,
+      page: 0,
+    }));
+  }
 
-    const offersManagement = useProductOffersManagement({
-        onNotice: showNotice,
-        getErrorMessage,
-    })
-
-    const relatedManagement = useProductRelatedManagement({
-        onNotice: showNotice,
-        getErrorMessage,
-    })
-
-    async function loadOptions() {
-        try {
-            const [categoriesResponse, producersResponse] = await Promise.all([
-                getProductCategories(),
-                getProductProducers(),
-            ])
-
-            setCategories(categoriesResponse)
-            setProducers(producersResponse)
-        } catch {
-            setCategories([])
-            setProducers([])
-        }
-    }
-
-    function clearMessages() {
-        setFormError("")
-        setFormSuccess("")
-    }
-
-    function setSuccessMessage(message: string) {
-        showNotice("success", message)
-    }
-
-    async function loadAttributes(productId: string) {
-        try {
-            const response = await getProductAttributes(productId)
-            setAttributes(response)
-        } catch {
-            setAttributes([])
-        }
-    }
-
-    useEffect(() => {
-        void loadProducts()
-        void loadOptions()
-    }, [])
-
-    const filteredProducts = useMemo(() => {
-        const cleanQuery = query.trim().toLowerCase()
-
-        if (!cleanQuery) {
-            return products
-        }
-
-        return products.filter((product) => {
-            return (
-                product.name.es.toLowerCase().includes(cleanQuery) ||
-                product.name.en.toLowerCase().includes(cleanQuery) ||
-                product.category.toLowerCase().includes(cleanQuery) ||
-                product.producer.toLowerCase().includes(cleanQuery) ||
-                product.status.toLowerCase().includes(cleanQuery) ||
-                product.sku.toLowerCase().includes(cleanQuery)
+  function handleListParamsChange(nextParams: Partial<ProductListParams>) {
+    setListParams((currentParams) => ({
+      ...currentParams,
+      ...nextParams,
+      primaryCategoryId: contextualCategoryId
+        ? contextualCategoryId
+        : Object.prototype.hasOwnProperty.call(
+              nextParams,
+              "primaryCategoryId",
             )
-        })
-    }, [products, query])
+          ? nextParams.primaryCategoryId
+          : currentParams.primaryCategoryId,
+    }));
+  }
 
-    const availableRelatedProducts = useMemo(() => {
-        return products.filter((product) => product.id !== selectedProductId)
-    }, [products, selectedProductId])
-
-    function closeMenus() {
-        setIsActionsOpen(false)
-        setIsLanguageOpen(false)
+  function returnToListAfterSuccess() {
+    if (initialMode === "list" || !onExit) {
+      return;
     }
 
-    function resetAttributeForm() {
-        setAttributeDraft(createEmptyAttributePayload())
-        setEditingAttributeId(null)
+    window.setTimeout(() => {
+      onExit();
+    }, 700);
+  }
+
+  async function saveSpanishTranslation(
+    productId: string,
+    hadSpanishTranslation: boolean,
+    currentDraft: ProductPayload,
+  ) {
+    if (!hadSpanishTranslation && !hasProductTranslation(currentDraft, "es")) {
+      return;
     }
 
-    function resetProductWorkspace() {
-        setSelectedProductId(null)
-        relatedManagement.clearRelatedProducts()
-        variantsManagement.clearVariants()
-        offersManagement.clearOffers()
-        setAttributes([])
-        resetAttributeForm()
-        setIsCreating(false)
-        closeMenus()
-        setDraft(createEmptyProductPayload())
-        setMediaIdsToRemove([])
+    await upsertProductTranslation(
+      productId,
+      "es",
+      createProductTranslationRequest(currentDraft),
+    );
+  }
+
+  async function handleSave() {
+    if (isSavingProduct) {
+      return false;
     }
 
-    function handleCreate() {
-        resetProductWorkspace()
-        setIsCreating(true)
-        setFormError("")
-        setFormSuccess("")
-        setNotice(null)
-        setViewMode("detail")
+    const draftWithSku: ProductPayload = {
+      ...draft,
+      sku: draft.sku.trim() || createProductSku(draft.name.en),
+    };
+    const normalizedDraft = normalizeProductPayload(draftWithSku);
+    const validation = validateProductPayload(normalizedDraft);
+
+    if (validation) {
+      if (validation.language) {
+        setLanguage(validation.language);
+      }
+
+      showNotice("error", validation.message);
+      return false;
     }
 
-    async function handleSelect(product: ProductRecord) {
-        setIsLoading(true)
-        setFormError("")
-        setFormSuccess("")
-        closeMenus()
+    setIsSavingProduct(true);
+    closeMenus();
+
+    try {
+      if (isCreating) {
+        const createdProduct = await createProduct(
+          createProductRequest(normalizedDraft),
+        );
+        let translationError: unknown = null;
 
         try {
-            const detail = await getProductById(product.id)
-            setDraft(mapProductToPayload(detail))
-            setSelectedProductId(detail.id)
-            setIsCreating(false)
-            setViewMode("detail")
-            relatedManagement.resetRelatedForm()
-            variantsManagement.resetVariantForm()
-            offersManagement.resetOfferForm()
-            resetAttributeForm()
-
-            await Promise.all([
-                relatedManagement.loadRelatedProducts(detail.id),
-                variantsManagement.loadVariants(detail.id),
-                loadAttributes(detail.id),
-                offersManagement.loadOffers(detail.id),
-            ])
+          await saveSpanishTranslation(
+            createdProduct.id,
+            false,
+            normalizedDraft,
+          );
         } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
-    function handleBack() {
-        setViewMode("list")
-        resetProductWorkspace()
-        setFormError("")
-        setFormSuccess("")
-    }
-
-    function handleDraftChange(
-        field: keyof ProductPayload,
-        value: ProductPayload[keyof ProductPayload],
-    ) {
-        setFormError("")
-        setFormSuccess("")
-
-        setDraft((currentDraft) => {
-            if (field === "primaryCategoryId") {
-                const selectedCategory = categories.find((category) => category.id === value)
-
-                return {
-                    ...currentDraft,
-                    primaryCategoryId: String(value),
-                    category: selectedCategory?.name || "",
-                }
-            }
-
-            if (field === "producerId") {
-                const selectedProducer = producers.find((producer) => producer.id === value)
-
-                return {
-                    ...currentDraft,
-                    producerId: String(value),
-                    producer: selectedProducer?.name || "",
-                }
-            }
-
-            return {
-                ...currentDraft,
-                [field]: value,
-            }
-        })
-    }
-
-    function handleLocalizedChange(
-        field: "name" | "slug" | "shortDescription" | "description" | "content",
-        value: string,
-    ) {
-        setFormError("")
-        setFormSuccess("")
-
-        setDraft((currentDraft) => ({
-            ...currentDraft,
-            [field]: {
-                ...currentDraft[field],
-                [language]: field === "slug" ? createProductSlug(value) : value,
-            },
-        }))
-    }
-
-    function handleNameChange(value: string) {
-        setFormError("")
-        setFormSuccess("")
-
-        setDraft((currentDraft) => {
-            const nextSlug = createProductSlug(value)
-            const shouldGenerateSku = !currentDraft.sku.trim() || isCreating
-
-            return {
-                ...currentDraft,
-                name: {
-                    ...currentDraft.name,
-                    [language]: value,
-                },
-                slug: {
-                    ...currentDraft.slug,
-                    [language]: nextSlug,
-                },
-                sku: shouldGenerateSku ? createProductSku(value) : currentDraft.sku,
-            }
-        })
-    }
-
-    function handleLanguageSelect(selectedLanguage: ProductLanguage) {
-        setDraft((currentDraft) => syncProductLanguageFields(currentDraft, selectedLanguage))
-        setLanguage(selectedLanguage)
-        closeMenus()
-    }
-
-    function handleMainImageChange(file: File | null) {
-        setDraft((currentDraft) => {
-            if (currentDraft.mainImage?.id) {
-                setMediaIdsToRemove((currentValue) => [
-                    ...new Set([...currentValue, currentDraft.mainImage?.id as string]),
-                ])
-            }
-
-            return {
-                ...currentDraft,
-                mainImage: file ? createImageFromFile(file) : null,
-            }
-        })
-    }
-
-    function handleHoverImageChange(file: File | null) {
-        setDraft((currentDraft) => {
-            if (currentDraft.hoverImage?.id) {
-                setMediaIdsToRemove((currentValue) => [
-                    ...new Set([...currentValue, currentDraft.hoverImage?.id as string]),
-                ])
-            }
-
-            return {
-                ...currentDraft,
-                hoverImage: file ? createImageFromFile(file) : null,
-            }
-        })
-    }
-
-    function handleAttributeChange(
-        field: keyof ProductAttributePayload,
-        value: ProductAttributePayload[keyof ProductAttributePayload],
-    ) {
-        setFormError("")
-        setAttributeDraft((currentDraft) => ({
-            ...currentDraft,
-            [field]: value,
-        }))
-    }
-
-    function handleEditAttribute(attribute: ProductAttributeRecord) {
-        setEditingAttributeId(attribute.id)
-        setAttributeDraft({
-            code: attribute.code,
-            label: attribute.label,
-            groupCode: attribute.groupCode,
-            inputType: attribute.inputType,
-            valueText: attribute.inputType === "TEXT" ? attribute.value : "",
-            valueNumber: attribute.inputType === "NUMBER" ? Number(attribute.value) : null,
-            valueBoolean: attribute.inputType === "BOOLEAN" ? attribute.value === "true" : false,
-            valueDate: attribute.inputType === "DATE" ? attribute.value : "",
-            valueJson: attribute.inputType === "JSON" ? attribute.value : "",
-            unit: attribute.unit,
-            isVisible: attribute.isVisible,
-            isFilterable: attribute.isFilterable,
-            displayOrder: attribute.displayOrder,
-        })
-    }
-
-    async function handleSave() {
-        const currentDraft = {
-            ...draft,
-            sku: draft.sku.trim() || createProductSku(draft.name.es || draft.name.en),
+          translationError = error;
         }
 
-        const validation = validateProductPayload(currentDraft)
+        await Promise.all([refreshProducts(), loadAvailableRelatedProducts()]);
+        await openProductWorkspace(createdProduct.id);
 
-        if (validation) {
-            if (validation.language) {
-                setLanguage(validation.language)
-            }
-
-            showNotice("error", validation.message)
-            return
+        if (translationError) {
+          showNotice(
+            "error",
+            `El producto se creó, pero falló su traducción en español: ${getProductErrorMessage(
+              translationError,
+            )}`,
+          );
+          return false;
         }
 
-        setIsSaving(true)
-        setFormError("")
-        setFormSuccess("")
-        closeMenus()
+        showNotice("success", "Producto creado correctamente.");
+        returnToListAfterSuccess();
+        return true;
+      }
 
-        try {
-            const payload = normalizeProductPayload(currentDraft)
+      if (!selectedProductId) {
+        showNotice(
+          "error",
+          "No se encontró el producto que deseas actualizar.",
+        );
+        return false;
+      }
 
-            if (isCreating) {
-                await createProduct(payload)
-                await loadProducts()
-                resetProductWorkspace()
-                setViewMode("list")
-                showNotice("success", "Producto guardado correctamente.")
-                return
-            }
+      await updateProduct(
+        selectedProductId,
+        createProductRequest(normalizedDraft),
+      );
 
-            if (selectedProductId) {
-                await Promise.all(
-                    mediaIdsToRemove.map((mediaId) =>
-                        removeProductMedia(selectedProductId, mediaId),
-                    ),
-                )
+      let translationError: unknown = null;
 
-                await updateProduct(selectedProductId, payload)
-                await loadProducts()
-                setMediaIdsToRemove([])
-                resetProductWorkspace()
-                setViewMode("list")
-                showNotice("success", "Producto modificado correctamente.")
-            }
-        } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsSaving(false)
-        }
+      try {
+        await saveSpanishTranslation(
+          selectedProductId,
+          selectedProductHadSpanishTranslation,
+          normalizedDraft,
+        );
+      } catch (error) {
+        translationError = error;
+      }
+
+      await Promise.all([
+        refreshSelectedProduct(),
+        refreshProducts(),
+        loadAvailableRelatedProducts(),
+      ]);
+
+      if (translationError) {
+        showNotice(
+          "error",
+          `El producto se actualizó, pero falló su traducción en español: ${getProductErrorMessage(
+            translationError,
+          )}`,
+        );
+        return false;
+      }
+
+      showNotice("success", "Producto actualizado correctamente.");
+      returnToListAfterSuccess();
+      return true;
+    } catch (error) {
+      showNotice("error", getProductErrorMessage(error));
+      return false;
+    } finally {
+      setIsSavingProduct(false);
+    }
+  }
+
+  async function removeProduct(productId: string) {
+    if (deletingProductId) {
+      return false;
     }
 
-    async function handleDelete() {
-        if (!selectedProductId) {
-            return
-        }
+    setDeletingProductId(productId);
+    closeMenus();
 
-        setIsSaving(true)
-        setFormError("")
-        setFormSuccess("")
-        closeMenus()
+    try {
+      await deleteProduct(productId);
+      await Promise.all([refreshProducts(), loadAvailableRelatedProducts()]);
 
-        try {
-            await deleteProduct(selectedProductId)
-            await loadProducts()
-            resetProductWorkspace()
-            setViewMode("list")
-            showNotice("success", "Producto eliminado correctamente.")
-        } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsSaving(false)
-        }
+      if (selectedProductId === productId) {
+        resetProductWorkspace();
+        setViewMode("list");
+      }
+
+      showNotice("success", "Producto eliminado correctamente.");
+
+      if (initialMode !== "list" && onExit) {
+        window.setTimeout(() => {
+          onExit();
+        }, 700);
+      }
+
+      return true;
+    } catch (error) {
+      showNotice("error", getProductErrorMessage(error));
+      return false;
+    } finally {
+      setDeletingProductId(null);
+    }
+  }
+
+  async function handleDelete() {
+    if (!selectedProductId) {
+      return false;
     }
 
-    async function handleDeleteFromList(product: ProductRecord) {
-        setIsSaving(true)
-        setFormError("")
-        setFormSuccess("")
-        closeMenus()
+    return removeProduct(selectedProductId);
+  }
 
-        try {
-            await deleteProduct(product.id)
-            await loadProducts()
-            resetProductWorkspace()
-            setViewMode("list")
-            showNotice("success", "Producto eliminado correctamente.")
-        } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsSaving(false)
-        }
+  async function handleDeleteFromList(product: ProductSummaryResponse) {
+    return removeProduct(product.id);
+  }
+
+  async function handleSetStatus(status: ProductStatus) {
+    closeMenus();
+
+    if (isCreating || !selectedProductId) {
+      setDraft((currentDraft) => ({ ...currentDraft, status }));
+      showNotice("success", "El estado se aplicará al guardar el producto.");
+      return true;
     }
 
-    async function handleSetStatus(status: ProductStatus) {
-        closeMenus()
-
-        if (isCreating || !selectedProductId) {
-            setDraft((currentDraft) => ({
-                ...currentDraft,
-                status,
-            }))
-
-            showNotice(
-                "success",
-                status === "published"
-                    ? "Producto marcado para publicar."
-                    : status === "archived"
-                        ? "Producto marcado para archivar."
-                        : "Producto marcado como borrador.",
-            )
-
-            return
-        }
-
-        setIsSaving(true)
-        setFormError("")
-        setFormSuccess("")
-
-        try {
-            const updatedProduct =
-                status === "published"
-                    ? await publishProduct(selectedProductId)
-                    : status === "archived"
-                        ? await archiveProduct(selectedProductId)
-                        : await unpublishProduct(selectedProductId)
-
-            await loadProducts()
-            setDraft(mapProductToPayload(updatedProduct))
-            showNotice(
-                "success",
-                status === "published"
-                    ? "Producto publicado correctamente."
-                    : status === "archived"
-                        ? "Producto archivado correctamente."
-                        : "Producto despublicado correctamente.",
-            )
-        } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsSaving(false)
-        }
+    if (draft.status === status) {
+      return true;
     }
 
-    async function handleCreateRelatedProduct() {
-        setIsSaving(true)
-        setFormError("")
+    setIsSavingProduct(true);
 
-        try {
-            await relatedManagement.handleCreateRelatedProduct(selectedProductId)
-        } finally {
-            setIsSaving(false)
-        }
+    try {
+      const updatedProduct =
+        status === "PUBLISHED"
+          ? await publishProduct(selectedProductId)
+          : status === "ARCHIVED"
+            ? await archiveProduct(selectedProductId)
+            : await unpublishProduct(selectedProductId);
+
+      applyProductDetail(updatedProduct);
+      await refreshProducts();
+      showNotice(
+        "success",
+        status === "PUBLISHED"
+          ? "Producto publicado correctamente."
+          : status === "ARCHIVED"
+            ? "Producto archivado correctamente."
+            : "Producto guardado como borrador.",
+      );
+      return true;
+    } catch (error) {
+      showNotice("error", getProductErrorMessage(error));
+      return false;
+    } finally {
+      setIsSavingProduct(false);
     }
+  }
 
-    async function handleDeleteRelatedProduct(relatedId: string) {
-        setIsSaving(true)
-        setFormError("")
-
-        try {
-            await relatedManagement.handleDeleteRelatedProduct(selectedProductId, relatedId)
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    async function handleSaveVariant() {
-        setIsSaving(true)
-        setFormError("")
-
-        try {
-            await variantsManagement.handleSaveVariant(selectedProductId)
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    async function handleDeleteVariant(variantId: string) {
-        setIsSaving(true)
-        setFormError("")
-
-        try {
-            await variantsManagement.handleDeleteVariant(selectedProductId, variantId)
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    async function handleEditOffer(offer: ProductOfferRecord) {
-        setIsSaving(true)
-        setFormError("")
-
-        try {
-            await offersManagement.handleEditOffer(selectedProductId, offer)
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    async function handleSaveOffer() {
-        setIsSaving(true)
-        setFormError("")
-
-        try {
-            await offersManagement.handleSaveOffer(selectedProductId)
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    async function handleDeleteOffer(offerId: string) {
-        setIsSaving(true)
-        setFormError("")
-
-        try {
-            await offersManagement.handleDeleteOffer(selectedProductId, offerId)
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    async function handleSaveAttribute() {
-        if (!selectedProductId) {
-            return
-        }
-
-        if (!attributeDraft.code.trim()) {
-            showNotice("error", "El código del atributo es obligatorio.")
-            return
-        }
-
-        if (!attributeDraft.label.trim()) {
-            showNotice("error", "La etiqueta del atributo es obligatoria.")
-            return
-        }
-
-        setIsSaving(true)
-        clearMessages()
-
-        try {
-            if (editingAttributeId) {
-                await updateProductAttribute(
-                    selectedProductId,
-                    editingAttributeId,
-                    attributeDraft,
-                )
-
-                setSuccessMessage("Atributo actualizado correctamente.")
-            } else {
-                await createProductAttribute(selectedProductId, attributeDraft)
-                setSuccessMessage("Atributo agregado correctamente.")
-            }
-
-            resetAttributeForm()
-            await loadAttributes(selectedProductId)
-        } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    async function handleDeleteAttribute(attributeId: string) {
-        if (!selectedProductId) {
-            return
-        }
-
-        setIsSaving(true)
-        setFormError("")
-
-        try {
-            await deleteProductAttribute(selectedProductId, attributeId)
-            await loadAttributes(selectedProductId)
-            showNotice("success", "Atributo eliminado correctamente.")
-        } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsSaving(false)
-        }
-    }
-
-    async function handleOpenRelatedProduct(productId: string) {
-        const product = products.find((item) => item.id === productId)
-
-        if (product) {
-            await handleSelect(product)
-            return
-        }
-
-        setIsLoading(true)
-        setFormError("")
-        setFormSuccess("")
-        closeMenus()
-
-        try {
-            const detail = await getProductById(productId)
-
-            setDraft(mapProductToPayload(detail))
-            setSelectedProductId(detail.id)
-            setIsCreating(false)
-            setViewMode("detail")
-            relatedManagement.resetRelatedForm()
-            variantsManagement.resetVariantForm()
-            offersManagement.resetOfferForm()
-            resetAttributeForm()
-
-            await Promise.all([
-                relatedManagement.loadRelatedProducts(detail.id),
-                variantsManagement.loadVariants(detail.id),
-                loadAttributes(detail.id),
-                offersManagement.loadOffers(detail.id),
-            ])
-        } catch (error) {
-            showNotice("error", getErrorMessage(error))
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
-    return {
-        products: filteredProducts,
-        totalCount: products.length,
-        categories,
-        producers,
-        relatedProducts: relatedManagement.relatedProducts,
-        availableRelatedProducts,
-        variants: variantsManagement.variants,
-        variantDraft: variantsManagement.variantDraft,
-        editingVariantId: variantsManagement.editingVariantId,
-        attributes,
-        attributeDraft,
-        editingAttributeId,
-        offers: offersManagement.offers,
-        offerDraft: offersManagement.offerDraft,
-        editingOfferId: offersManagement.editingOfferId,
-        relatedProductId: relatedManagement.relatedProductId,
-        relationType: relatedManagement.relationType,
-        editingRelatedId: relatedManagement.editingRelatedId,
-        query,
-        language,
-        viewMode,
-        draft,
-        isCreating,
-        isLoading,
-        isSaving,
-        isActionsOpen,
-        isLanguageOpen,
-        formError,
-        formSuccess,
-        notice,
-        handleCreateRelatedProduct,
-        handleDeleteRelatedProduct,
-        removeProductMedia,
-        setQuery,
-        setIsActionsOpen,
-        setIsLanguageOpen,
-        setNotice,
-        handleEditRelatedProduct: relatedManagement.handleEditRelatedProduct,
-        setRelatedProductId: relatedManagement.setRelatedProductId,
-        setRelationType: relatedManagement.setRelationType,
-        resetRelatedForm: relatedManagement.resetRelatedForm,
-        handleCreate,
-        handleSelect,
-        handleBack,
-        handleDraftChange,
-        handleLocalizedChange,
-        handleNameChange,
-        handleLanguageSelect,
-        handleMainImageChange,
-        handleHoverImageChange,
-        handleVariantChange: variantsManagement.handleVariantChange,
-        handleVariantOptionChange: variantsManagement.handleVariantOptionChange,
-        handleEditVariant: variantsManagement.handleEditVariant,
-        handleAttributeChange,
-        handleEditAttribute,
-        handleOfferChange: offersManagement.handleOfferChange,
-        handleEditOffer,
-        handleSave,
-        handleDelete,
-        handleDeleteFromList,
-        handleSetStatus,
-        handleSaveVariant,
-        handleDeleteVariant,
-        handleSaveAttribute,
-        handleDeleteAttribute,
-        handleSaveOffer,
-        handleDeleteOffer,
-        handleOpenRelatedProduct,
-        resetVariantForm: variantsManagement.resetVariantForm,
-        resetAttributeForm,
-        resetOfferForm: offersManagement.resetOfferForm,
-    }
+  return {
+    products,
+    productPage,
+    totalCount: productPage.totalElements,
+    categories,
+    producers,
+    availableRelatedProducts: filteredAvailableRelatedProducts,
+    listParams,
+    isCategoryContext,
+    contextualCategoryId,
+    query,
+    language,
+    viewMode,
+    selectedProductId,
+    selectedProduct,
+    draft,
+    isCreating,
+    isLoading: isLoadingProducts || isLoadingOptions,
+    isLoadingProducts,
+    isLoadingProduct,
+    isLoadingOptions,
+    isSaving: isSavingProduct,
+    isSavingProduct,
+    deletingProductId,
+    isActionsOpen,
+    isLanguageOpen,
+    notice,
+    variantsManagement,
+    attributesManagement,
+    offersManagement,
+    relatedManagement,
+    secondaryCategoriesManagement,
+    loyaltyManagement,
+    optionGroupsManagement,
+    setNotice,
+    setIsActionsOpen,
+    setIsLanguageOpen,
+    setQuery,
+    handleListParamsChange,
+    getProductErrorMessage,
+    refreshProducts,
+    refreshSelectedProduct,
+    loadAvailableRelatedProducts,
+    handleCreate,
+    handleSelect,
+    handleOpenRelatedProduct,
+    handleBack,
+    handleDraftChange,
+    handleLocalizedChange,
+    handleLanguageSelect,
+    handleSave,
+    handleDelete,
+    handleDeleteFromList,
+    handleSetStatus,
+  };
 }

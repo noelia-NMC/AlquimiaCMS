@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import {
     AlertTriangle,
     CheckCircle2,
@@ -8,39 +8,40 @@ import {
     Eye,
     ImageIcon,
     Plus,
+    Search,
     Trash2,
     X,
     XCircle,
-    Search,
 } from "lucide-react"
-import type { CategoryLanguage, CategoryRecord } from "../../types/category.types"
-import type { CategoryNotice } from "../../hooks/useCategoriesManagement"
+import type {
+    CategoryFilter,
+    CategoryNotice,
+} from "../../hooks/useCategoriesManagement"
+import type { CategoryRecord } from "../../types/category.types"
+import { CategoryStatusBadge } from "./CategoryStatusBadge"
 
 interface CategoriesListViewProps {
     categories: CategoryRecord[]
     totalCount: number
+    totalPages: number
     query: string
-    language: CategoryLanguage
+    filter: CategoryFilter
+    page: number
+    pageSize: number
     isLoading: boolean
     isSaving: boolean
-    isLanguageOpen: boolean
     notice: CategoryNotice | null
     onCloseNotice: () => void
     onQueryChange: (value: string) => void
-    onLanguageToggle: () => void
-    onLanguageSelect: (language: CategoryLanguage) => void
+    onFilterChange: (value: CategoryFilter) => void
+    onPageChange: (page: number) => void
+    onPageSizeChange: (pageSize: number) => void
     onSelect: (category: CategoryRecord) => void
-    onDelete: (category: CategoryRecord) => void
+    onDelete: (category: CategoryRecord) => Promise<void> | void
     onCreate: () => void
 }
 
-type CategoryFilter = "visible" | "hidden" | "all"
-
 const pageSizeOptions = [5, 10, 25]
-
-function getLocalizedValue(value: { es: string; en: string }, language: CategoryLanguage) {
-    return value[language] || value.es || value.en || "-"
-}
 
 function CategoryNoticeModal({
     notice,
@@ -65,7 +66,11 @@ function CategoryNoticeModal({
                             : "bg-alquimia-danger/10 text-alquimia-danger"
                     }`}
                 >
-                    {isSuccess ? <CheckCircle2 size={26} /> : <XCircle size={26} />}
+                    {isSuccess ? (
+                        <CheckCircle2 size={26} />
+                    ) : (
+                        <XCircle size={26} />
+                    )}
                 </div>
 
                 <h2 className="mt-4 text-lg font-semibold text-alquimia-black">
@@ -113,9 +118,9 @@ function DeleteConfirmModal({
                 <p className="mt-2 text-[13px] leading-5 text-alquimia-muted">
                     ¿Seguro que deseas eliminar{" "}
                     <span className="font-semibold text-alquimia-black">
-                        {category.name.es || category.name.en || "esta categoría"}
+                        {category.name.en || category.name.es || "esta categoría"}
                     </span>
-                    ? Si tiene subcategorías activas o productos asociados, el sistema no permitirá eliminarla.
+                    ? La categoría dejará de estar disponible.
                 </p>
 
                 <div className="mt-6 flex justify-center gap-3">
@@ -135,7 +140,7 @@ function DeleteConfirmModal({
                         className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-alquimia-danger px-5 text-[13px] font-semibold text-alquimia-white transition hover:bg-alquimia-danger/90 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         <Trash2 size={15} />
-                        Eliminar
+                        {isSaving ? "Eliminando..." : "Eliminar"}
                     </button>
                 </div>
             </div>
@@ -146,6 +151,7 @@ function DeleteConfirmModal({
 function CategoryImagePreview({ category }: { category: CategoryRecord }) {
     const [isOpen, setIsOpen] = useState(false)
     const image = category.mainImage
+    const categoryName = category.name.en || category.name.es || "Categoría"
 
     if (!image?.url) {
         return (
@@ -161,10 +167,11 @@ function CategoryImagePreview({ category }: { category: CategoryRecord }) {
                 type="button"
                 onClick={() => setIsOpen(true)}
                 className="group relative h-12 w-12 overflow-hidden rounded-xl border border-alquimia-border bg-alquimia-soft"
+                aria-label={`Ver imagen de ${categoryName}`}
             >
                 <img
                     src={image.url}
-                    alt={category.name.es || category.name.en || "Categoría"}
+                    alt={categoryName}
                     className="h-full w-full object-cover transition group-hover:scale-105"
                 />
 
@@ -174,19 +181,26 @@ function CategoryImagePreview({ category }: { category: CategoryRecord }) {
             </button>
 
             {isOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/70 px-4">
-                    <div className="relative max-h-[86vh] w-full max-w-3xl overflow-hidden rounded-2xl bg-alquimia-white p-3 shadow-2xl">
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/70 px-4"
+                    onClick={() => setIsOpen(false)}
+                >
+                    <div
+                        className="relative max-h-[86vh] w-full max-w-3xl overflow-hidden rounded-2xl bg-alquimia-white p-3 shadow-2xl"
+                        onClick={(event) => event.stopPropagation()}
+                    >
                         <button
                             type="button"
                             onClick={() => setIsOpen(false)}
                             className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-alquimia-black text-alquimia-white transition hover:bg-alquimia-black/90"
+                            aria-label="Cerrar vista previa"
                         >
                             <X size={17} />
                         </button>
 
                         <img
                             src={image.url}
-                            alt={category.name.es || category.name.en || "Categoría"}
+                            alt={categoryName}
                             className="max-h-[78vh] w-full rounded-xl object-contain"
                         />
                     </div>
@@ -198,59 +212,37 @@ function CategoryImagePreview({ category }: { category: CategoryRecord }) {
 
 export function CategoriesListView({
     categories,
+    totalCount,
+    totalPages,
     query,
-    language,
+    filter,
+    page,
+    pageSize,
     isLoading,
     isSaving,
-    isLanguageOpen,
     notice,
     onCloseNotice,
     onQueryChange,
-    onLanguageToggle,
-    onLanguageSelect,
+    onFilterChange,
+    onPageChange,
+    onPageSizeChange,
     onSelect,
     onDelete,
     onCreate,
 }: CategoriesListViewProps) {
-    const [filter, setFilter] = useState<CategoryFilter>("all")
-    const [page, setPage] = useState(1)
-    const [pageSize, setPageSize] = useState(5)
-    const [categoryToDelete, setCategoryToDelete] = useState<CategoryRecord | null>(null)
+    const [categoryToDelete, setCategoryToDelete] =
+        useState<CategoryRecord | null>(null)
+    const currentPage = Math.min(Math.max(1, page), Math.max(1, totalPages))
+    const startIndex = totalCount > 0 ? (currentPage - 1) * pageSize + 1 : 0
+    const endIndex = Math.min(currentPage * pageSize, totalCount)
 
-    const filteredCategories = useMemo(() => {
-        if (filter === "visible") {
-            return categories.filter((category) => category.isVisible)
-        }
-
-        if (filter === "hidden") {
-            return categories.filter((category) => !category.isVisible)
-        }
-
-        return categories
-    }, [categories, filter])
-
-    const totalPages = Math.max(1, Math.ceil(filteredCategories.length / pageSize))
-    const currentPage = Math.min(page, totalPages)
-    const startIndex = (currentPage - 1) * pageSize
-    const endIndex = startIndex + pageSize
-    const visibleCategories = filteredCategories.slice(startIndex, endIndex)
-
-    function handleFilterChange(value: CategoryFilter) {
-        setFilter(value)
-        setPage(1)
-    }
-
-    function handlePageSizeChange(value: number) {
-        setPageSize(value)
-        setPage(1)
-    }
-
-    function handleConfirmDelete() {
+    async function handleConfirmDelete() {
         if (!categoryToDelete) {
             return
         }
 
-        onDelete(categoryToDelete)
+        const selectedCategory = categoryToDelete
+        await onDelete(selectedCategory)
         setCategoryToDelete(null)
     }
 
@@ -263,7 +255,7 @@ export function CategoriesListView({
                     category={categoryToDelete}
                     isSaving={isSaving}
                     onCancel={() => setCategoryToDelete(null)}
-                    onConfirm={handleConfirmDelete}
+                    onConfirm={() => void handleConfirmDelete()}
                 />
             )}
 
@@ -292,7 +284,7 @@ export function CategoriesListView({
                 <div className="inline-flex rounded-2xl border border-alquimia-border bg-alquimia-white p-1 shadow-sm">
                     <button
                         type="button"
-                        onClick={() => handleFilterChange("visible")}
+                        onClick={() => onFilterChange("visible")}
                         className={`h-9 rounded-xl px-5 text-[13px] font-semibold transition ${
                             filter === "visible"
                                 ? "bg-alquimia-black text-alquimia-white"
@@ -304,7 +296,7 @@ export function CategoriesListView({
 
                     <button
                         type="button"
-                        onClick={() => handleFilterChange("hidden")}
+                        onClick={() => onFilterChange("hidden")}
                         className={`h-9 rounded-xl px-5 text-[13px] font-semibold transition ${
                             filter === "hidden"
                                 ? "bg-alquimia-black text-alquimia-white"
@@ -316,7 +308,7 @@ export function CategoriesListView({
 
                     <button
                         type="button"
-                        onClick={() => handleFilterChange("all")}
+                        onClick={() => onFilterChange("all")}
                         className={`h-9 rounded-xl px-5 text-[13px] font-semibold transition ${
                             filter === "all"
                                 ? "bg-alquimia-black text-alquimia-white"
@@ -329,7 +321,7 @@ export function CategoriesListView({
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-sm">
-                <div className="flex flex-col gap-3 border-b border-alquimia-border p-5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="border-b border-alquimia-border p-5">
                     <div className="relative w-full lg:w-80">
                         <Search
                             size={17}
@@ -339,43 +331,10 @@ export function CategoriesListView({
                         <input
                             type="search"
                             value={query}
-                            onChange={(event) => {
-                                onQueryChange(event.target.value)
-                                setPage(1)
-                            }}
+                            onChange={(event) => onQueryChange(event.target.value)}
                             placeholder="Buscar categoría"
                             className="h-10 w-full rounded-xl border border-alquimia-border bg-alquimia-soft px-4 pl-11 text-[13px] text-alquimia-black outline-none transition placeholder:text-alquimia-muted focus:border-alquimia-black"
                         />
-                    </div>
-
-                    <div className="relative">
-                        <button
-                            type="button"
-                            onClick={onLanguageToggle}
-                            className="h-10 rounded-xl border border-alquimia-border bg-alquimia-white px-4 text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream"
-                        >
-                            {language === "es" ? "Español" : "English"}
-                        </button>
-
-                        {isLanguageOpen && (
-                            <div className="absolute right-0 top-12 z-20 w-36 rounded-md border border-alquimia-border bg-alquimia-white p-1 shadow-xl">
-                                <button
-                                    type="button"
-                                    className="block h-9 w-full rounded-md px-3 text-left text-[13px] font-medium hover:bg-alquimia-cream"
-                                    onClick={() => onLanguageSelect("es")}
-                                >
-                                    Español
-                                </button>
-
-                                <button
-                                    type="button"
-                                    className="block h-9 w-full rounded-md px-3 text-left text-[13px] font-medium hover:bg-alquimia-cream"
-                                    onClick={() => onLanguageSelect("en")}
-                                >
-                                    English
-                                </button>
-                            </div>
-                        )}
                     </div>
                 </div>
 
@@ -392,11 +351,11 @@ export function CategoriesListView({
                                 </th>
 
                                 <th className="px-5 py-4 text-[12px] font-bold uppercase text-alquimia-black">
-                                    Enlace
+                                    Categoría padre
                                 </th>
 
                                 <th className="px-5 py-4 text-[12px] font-bold uppercase text-alquimia-black">
-                                    Categoría padre
+                                    Orden
                                 </th>
 
                                 <th className="px-5 py-4 text-[12px] font-bold uppercase text-alquimia-black">
@@ -422,7 +381,7 @@ export function CategoriesListView({
                             )}
 
                             {!isLoading &&
-                                visibleCategories.map((category) => (
+                                categories.map((category) => (
                                     <tr
                                         key={category.id}
                                         className="border-b border-alquimia-border transition hover:bg-alquimia-cream/40"
@@ -432,11 +391,11 @@ export function CategoriesListView({
                                             className="cursor-pointer px-5 py-4"
                                         >
                                             <p className="font-semibold text-alquimia-black">
-                                                {getLocalizedValue(category.name, language)}
+                                                {category.name.en || category.name.es || "-"}
                                             </p>
 
                                             <p className="mt-1 text-[12px] text-alquimia-muted">
-                                                {category.id}
+                                                {category.slug.en || category.slug.es || "Sin enlace"}
                                             </p>
                                         </td>
 
@@ -445,23 +404,18 @@ export function CategoriesListView({
                                         </td>
 
                                         <td className="px-5 py-4 text-[13px] font-medium text-alquimia-black">
-                                            {getLocalizedValue(category.slug, language)}
-                                        </td>
-
-                                        <td className="px-5 py-4 text-[13px] font-medium text-alquimia-black">
                                             {category.parentName || "-"}
                                         </td>
 
+                                        <td className="px-5 py-4 text-[13px] font-medium text-alquimia-black">
+                                            {category.displayOrder}
+                                        </td>
+
                                         <td className="px-5 py-4">
-                                            <span
-                                                className={`rounded-full px-3 py-1 text-[12px] font-semibold ${
-                                                    category.isVisible
-                                                        ? "bg-alquimia-success/10 text-alquimia-success"
-                                                        : "bg-alquimia-muted/10 text-alquimia-muted"
-                                                }`}
-                                            >
-                                                {category.isVisible ? "Visible" : "Oculta"}
-                                            </span>
+                                            <CategoryStatusBadge
+                                                isActive={category.isActive}
+                                                isVisible={category.isVisible}
+                                            />
                                         </td>
 
                                         <td className="px-5 py-4">
@@ -477,7 +431,9 @@ export function CategoriesListView({
 
                                                 <button
                                                     type="button"
-                                                    onClick={() => setCategoryToDelete(category)}
+                                                    onClick={() =>
+                                                        setCategoryToDelete(category)
+                                                    }
                                                     disabled={isSaving}
                                                     className="inline-flex items-center gap-1 text-[13px] font-semibold text-alquimia-danger transition hover:text-alquimia-danger/80 disabled:cursor-not-allowed disabled:opacity-60"
                                                 >
@@ -489,7 +445,7 @@ export function CategoriesListView({
                                     </tr>
                                 ))}
 
-                            {!isLoading && visibleCategories.length === 0 && (
+                            {!isLoading && categories.length === 0 && (
                                 <tr>
                                     <td
                                         colSpan={6}
@@ -505,15 +461,15 @@ export function CategoriesListView({
 
                 <div className="flex flex-col gap-4 border-t border-alquimia-border px-5 py-4 text-[13px] font-semibold text-alquimia-black lg:flex-row lg:items-center lg:justify-between">
                     <p>
-                        Mostrando {filteredCategories.length > 0 ? startIndex + 1 : 0} a{" "}
-                        {Math.min(endIndex, filteredCategories.length)} de{" "}
-                        {filteredCategories.length} categorías
+                        Mostrando {startIndex} a {endIndex} de {totalCount} categorías
                     </p>
 
                     <div className="flex items-center justify-center">
                         <select
                             value={pageSize}
-                            onChange={(event) => handlePageSizeChange(Number(event.target.value))}
+                            onChange={(event) =>
+                                onPageSizeChange(Number(event.target.value))
+                            }
                             className="h-11 rounded-full border border-alquimia-gold/40 bg-alquimia-white px-5 text-[13px] font-semibold outline-none"
                         >
                             {pageSizeOptions.map((option) => (
@@ -527,24 +483,26 @@ export function CategoriesListView({
                     <div className="flex items-center justify-end gap-5">
                         <button
                             type="button"
-                            onClick={() => setPage((currentValue) => Math.max(1, currentValue - 1))}
-                            disabled={currentPage === 1}
+                            onClick={() => onPageChange(currentPage - 1)}
+                            disabled={isLoading || currentPage === 1}
                             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label="Página anterior"
                         >
                             <ChevronLeft size={18} />
                         </button>
 
                         <span>
-                            Página {currentPage} de {totalPages}
+                            Página {currentPage} de {Math.max(1, totalPages)}
                         </span>
 
                         <button
                             type="button"
-                            onClick={() =>
-                                setPage((currentValue) => Math.min(totalPages, currentValue + 1))
+                            onClick={() => onPageChange(currentPage + 1)}
+                            disabled={
+                                isLoading || currentPage >= Math.max(1, totalPages)
                             }
-                            disabled={currentPage === totalPages}
                             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-40"
+                            aria-label="Página siguiente"
                         >
                             <ChevronRight size={18} />
                         </button>

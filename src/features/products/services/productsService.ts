@@ -1,477 +1,225 @@
 import { apiClient } from "../../../services/apiClient"
 import type {
+    ApiResponse,
+    CommercePage,
     ProductCategoryOption,
-    ProductImage,
-    ProductPayload,
+    ProductDetailResponse,
+    ProductListParams,
     ProductProducerOption,
-    ProductRecord,
-    ProductStatus,
-    ProductType,
+    ProductRequest,
+    ProductSummaryResponse,
+    ProductTranslationRequest,
+    ProductTranslationResponse,
 } from "../types/product.types"
-import { uploadProductImages } from "./productMediaService"
 
-interface ApiResponse<T> {
-    success: boolean
-    code: string
-    message: string
-    data: T
-    timestamp: string
+const PRODUCTS_ENDPOINT = "/api/v1/cms/products"
+const CATEGORIES_ENDPOINT = "/api/v1/cms/product-categories"
+const PRODUCERS_ENDPOINT = "/api/v1/cms/producers"
+
+interface ProductCategorySummaryApi {
+    id: string
+    parentId: string | null
+    parentName: string | null
+    name: string
+    isActive: boolean
+    isVisible: boolean
 }
 
-interface ApiPage<T> {
-    items: T[]
-    page: number
-    size: number
-    totalElements: number
-    totalPages: number
-    first: boolean
-    last: boolean
-}
-
-type CmsProductStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED"
-
-interface CmsCategoryItem {
+interface ProductProducerSummaryApi {
     id: string
     name: string
+    isActive: boolean
+    isPublished: boolean
 }
 
-interface CmsProducerItem {
-    id: string
-    name: string
-}
-
-interface CmsProductMediaItem {
-    id: string
-    imageRole: string
-    displayOrder?: number
-    media?: {
-        id: string
-        url?: string
-        fileName?: string
-        originalFileName?: string
-        width?: number
-        height?: number
-        sizeBytes?: number
-    }
-}
-
-interface CmsProductSummary {
-    id: string
-    primaryCategoryId?: string
-    primaryCategoryName?: string
-    producerId?: string | null
-    producerName?: string | null
-    slug?: string
-    sku?: string
-    name?: string
-    shortDescription?: string
-    productType?: ProductType
-    status: CmsProductStatus
-    regularPrice?: number
-    isFeatured?: boolean
-    displayOrder?: number
-    mainMedia?: {
-        url?: string
-        altText?: string
-    } | null
-    publishedAt?: string | null
-}
-
-interface CmsProductDetail extends CmsProductSummary {
-    description?: string
-    content?: string
-    translations?: Array<{
-        languageCode: string
-        slug?: string
-        name?: string
-        shortDescription?: string
-        description?: string
-        content?: string
-    }>
-    mediaItems?: CmsProductMediaItem[]
-}
-
-function formatDate(value?: string | null) {
-    if (!value) {
-        return "Sin publicar"
-    }
-
-    return new Intl.DateTimeFormat("es-BO", {
-        month: "long",
-        day: "2-digit",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-    }).format(new Date(value))
-}
-
-function mapStatusFromApi(status: CmsProductStatus): ProductStatus {
-    if (status === "PUBLISHED") {
-        return "published"
-    }
-
-    if (status === "ARCHIVED") {
-        return "archived"
-    }
-
-    return "draft"
-}
-
-function mapStatusToApi(status: ProductStatus): CmsProductStatus {
-    if (status === "published") {
-        return "PUBLISHED"
-    }
-
-    if (status === "archived") {
-        return "ARCHIVED"
-    }
-
-    return "DRAFT"
-}
-
-function mapMediaItemToImage(mediaItem?: CmsProductMediaItem | null): ProductImage | null {
-    const media = mediaItem?.media
-
-    if (!media?.url) {
-        return null
-    }
-
+function createProductListParams(params: ProductListParams) {
     return {
-        id: mediaItem?.id,
-        mediaAssetId: media.id,
-        name: media.originalFileName || media.fileName || "Imagen del producto",
-        dimensions:
-            media.width && media.height
-                ? `${media.width} x ${media.height}`
-                : "Imagen cargada",
-        size: media.sizeBytes
-            ? `${Math.max(1, Math.round(media.sizeBytes / 1024))} kB`
-            : "Tamaño no disponible",
-        url: media.url,
+        search: params.search?.trim() || undefined,
+        status: params.status,
+        productType: params.productType,
+        primaryCategoryId: params.primaryCategoryId || undefined,
+        producerId: params.producerId || undefined,
+        isFeatured: params.isFeatured,
+        page: params.page ?? 0,
+        size: params.size ?? 10,
+        sortBy: params.sortBy ?? "createdAt",
+        sortDir: params.sortDir ?? "desc",
     }
 }
 
-function getMainImage(product: CmsProductDetail | CmsProductSummary): ProductImage | null {
-    if ("mediaItems" in product) {
-        const mediaItem = product.mediaItems
-            ?.slice()
-            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
-            .find((item) => item.imageRole === "MAIN")
-
-        const image = mapMediaItemToImage(mediaItem)
-
-        if (image) {
-            return image
-        }
-    }
-
-    if (product.mainMedia?.url) {
-        return {
-            name: product.mainMedia.altText || "Imagen principal",
-            dimensions: "Imagen cargada",
-            size: "Tamaño no disponible",
-            url: product.mainMedia.url,
-        }
-    }
-
-    return null
-}
-
-function getHoverImage(product: CmsProductDetail | CmsProductSummary): ProductImage | null {
-    if (!("mediaItems" in product)) {
-        return null
-    }
-
-    const mediaItem = product.mediaItems
-        ?.slice()
-        .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
-        .find((item) =>
-            ["HOVER", "GALLERY", "THUMBNAIL"].includes(item.imageRole),
-        )
-
-    return mapMediaItemToImage(mediaItem)
-}
-
-function mapProductFromApi(product: CmsProductDetail | CmsProductSummary): ProductRecord {
-    const spanishTranslation =
-        "translations" in product
-            ? product.translations?.find((translation) => translation.languageCode === "es")
-            : null
-
-    return {
-        id: product.id,
-        primaryCategoryId: product.primaryCategoryId || "",
-        producerId: product.producerId || "",
-        name: {
-            en: product.name || "",
-            es: spanishTranslation?.name || "",
+async function getAllCategoryOptions() {
+    const firstResponse = await apiClient.get<
+        ApiResponse<CommercePage<ProductCategorySummaryApi>>
+    >(CATEGORIES_ENDPOINT, {
+        params: {
+            page: 0,
+            size: 100,
+            sortBy: "displayOrder",
+            sortDir: "asc",
         },
-        slug: {
-            en: product.slug || "",
-            es: spanishTranslation?.slug || "",
-        },
-        category: product.primaryCategoryName || "",
-        producer: product.producerName || "",
-        sku: product.sku || "",
-        productType: product.productType || "STANDARD",
-        price: String(product.regularPrice ?? ""),
-        shortDescription: {
-            en: product.shortDescription || "",
-            es: spanishTranslation?.shortDescription || "",
-        },
-        description: {
-            en: "description" in product ? product.description || "" : "",
-            es: spanishTranslation?.description || "",
-        },
-        content: {
-            en: "content" in product ? product.content || "" : "",
-            es: spanishTranslation?.content || "",
-        },
-        isFeatured: Boolean(product.isFeatured),
-        displayOrder: String(product.displayOrder ?? 0),
-        relatedProducts: [],
-        publishedAt: formatDate(product.publishedAt),
-        status: mapStatusFromApi(product.status),
-        mainImage: getMainImage(product),
-        hoverImage: getHoverImage(product),
-    }
-}
+    })
 
-function hydrateProductRelations(
-    product: ProductRecord,
-    categories: ProductCategoryOption[],
-    producers: ProductProducerOption[],
-): ProductRecord {
-    const category = categories.find((item) => item.id === product.primaryCategoryId)
-    const producer = producers.find((item) => item.id === product.producerId)
+    const firstPage = firstResponse.data.data
+    const items = [...firstPage.items]
 
-    return {
-        ...product,
-        category: category?.name || product.category,
-        producer: producer?.name || product.producer,
-    }
-}
-
-async function rollbackCreatedProduct(productId: string) {
-    try {
-        await deleteProduct(productId)
-    } catch {//si falla elrollback, no hacemos nada ya que el error original es más relevante para el usuario
-
-    }
-}
-
-function createProductRequest(payload: ProductPayload) {
-    return {
-        primaryCategoryId: payload.primaryCategoryId,
-        producerId: payload.producerId || null,
-        slug: payload.slug.en,
-        sku: payload.sku,
-        name: payload.name.en,
-        shortDescription: payload.shortDescription.en,
-        description: payload.description.en,
-        content: payload.content.en,
-        productType: payload.productType,
-        status: mapStatusToApi(payload.status),
-        regularPrice: Number(payload.price || 0),
-        currencyCode: "BOB",
-        trackInventory: false,
-        inventoryQuantity: 0,
-        allowBackorder: false,
-        isFeatured: payload.isFeatured,
-        displayOrder: Number(payload.displayOrder || 0),
-    }
-}
-
-function createTranslationRequest(payload: ProductPayload) {
-    return {
-        slug: payload.slug.es,
-        name: payload.name.es,
-        shortDescription: payload.shortDescription.es,
-        description: payload.description.es,
-        content: payload.content.es,
-    }
-}
-
-export function mapProductToPayload(product: ProductRecord): ProductPayload {
-    return {
-        primaryCategoryId: product.primaryCategoryId,
-        producerId: product.producerId,
-        name: product.name,
-        slug: product.slug,
-        category: product.category,
-        producer: product.producer,
-        sku: product.sku,
-        productType: product.productType,
-        price: product.price,
-        shortDescription: product.shortDescription,
-        description: product.description,
-        content: product.content,
-        isFeatured: product.isFeatured,
-        displayOrder: product.displayOrder,
-        relatedProducts: product.relatedProducts,
-        status: product.status,
-        mainImage: product.mainImage,
-        hoverImage: product.hoverImage,
-    }
-}
-
-export async function getProductCategories() {
-    const response = await apiClient.get<ApiResponse<ApiPage<CmsCategoryItem>>>(
-        "/api/v1/cms/product-categories",
-        {
+    for (let page = 1; page < firstPage.totalPages; page += 1) {
+        const response = await apiClient.get<
+            ApiResponse<CommercePage<ProductCategorySummaryApi>>
+        >(CATEGORIES_ENDPOINT, {
             params: {
-                page: 0,
+                page,
                 size: 100,
                 sortBy: "displayOrder",
                 sortDir: "asc",
             },
+        })
+
+        items.push(...response.data.data.items)
+    }
+
+    return items
+}
+
+async function getAllProducerOptions() {
+    const firstResponse = await apiClient.get<
+        ApiResponse<CommercePage<ProductProducerSummaryApi>>
+    >(PRODUCERS_ENDPOINT, {
+        params: {
+            page: 0,
+            size: 100,
+            sortBy: "displayOrder",
+            sortDir: "asc",
         },
+    })
+
+    const firstPage = firstResponse.data.data
+    const items = [...firstPage.items]
+
+    for (let page = 1; page < firstPage.totalPages; page += 1) {
+        const response = await apiClient.get<
+            ApiResponse<CommercePage<ProductProducerSummaryApi>>
+        >(PRODUCERS_ENDPOINT, {
+            params: {
+                page,
+                size: 100,
+                sortBy: "displayOrder",
+                sortDir: "asc",
+            },
+        })
+
+        items.push(...response.data.data.items)
+    }
+
+    return items
+}
+
+export async function getProducts(
+    params: ProductListParams = {},
+): Promise<CommercePage<ProductSummaryResponse>> {
+    const response = await apiClient.get<
+        ApiResponse<CommercePage<ProductSummaryResponse>>
+    >(PRODUCTS_ENDPOINT, {
+        params: createProductListParams(params),
+    })
+
+    return response.data.data
+}
+
+export async function getProductById(productId: string) {
+    const response = await apiClient.get<ApiResponse<ProductDetailResponse>>(
+        `${PRODUCTS_ENDPOINT}/${productId}`,
     )
 
-    return response.data.data.items.map<ProductCategoryOption>((category) => ({
+    return response.data.data
+}
+
+export async function createProduct(request: ProductRequest) {
+    const response = await apiClient.post<ApiResponse<ProductDetailResponse>>(
+        PRODUCTS_ENDPOINT,
+        request,
+    )
+
+    return response.data.data
+}
+
+export async function updateProduct(productId: string, request: ProductRequest) {
+    const response = await apiClient.put<ApiResponse<ProductDetailResponse>>(
+        `${PRODUCTS_ENDPOINT}/${productId}`,
+        request,
+    )
+
+    return response.data.data
+}
+
+export async function deleteProduct(productId: string) {
+    await apiClient.delete(`${PRODUCTS_ENDPOINT}/${productId}`)
+}
+
+export async function publishProduct(productId: string) {
+    const response = await apiClient.patch<ApiResponse<ProductDetailResponse>>(
+        `${PRODUCTS_ENDPOINT}/${productId}/publish`,
+    )
+
+    return response.data.data
+}
+
+export async function unpublishProduct(productId: string) {
+    const response = await apiClient.patch<ApiResponse<ProductDetailResponse>>(
+        `${PRODUCTS_ENDPOINT}/${productId}/unpublish`,
+    )
+
+    return response.data.data
+}
+
+export async function archiveProduct(productId: string) {
+    const response = await apiClient.patch<ApiResponse<ProductDetailResponse>>(
+        `${PRODUCTS_ENDPOINT}/${productId}/archive`,
+    )
+
+    return response.data.data
+}
+
+export async function getProductTranslations(productId: string) {
+    const response = await apiClient.get<ApiResponse<ProductTranslationResponse[]>>(
+        `${PRODUCTS_ENDPOINT}/${productId}/translations`,
+    )
+
+    return response.data.data
+}
+
+export async function upsertProductTranslation(
+    productId: string,
+    languageCode: string,
+    request: ProductTranslationRequest,
+) {
+    const response = await apiClient.put<ApiResponse<ProductTranslationResponse>>(
+        `${PRODUCTS_ENDPOINT}/${productId}/translations/${languageCode}`,
+        request,
+    )
+
+    return response.data.data
+}
+
+export async function getProductCategories(): Promise<ProductCategoryOption[]> {
+    const categories = await getAllCategoryOptions()
+
+    return categories.map((category) => ({
         id: category.id,
         name: category.name,
+        parentId: category.parentId ?? null,
+        parentName: category.parentName ?? null,
+        isActive: category.isActive,
+        isVisible: category.isVisible,
     }))
 }
 
-export async function getProductProducers() {
-    const response = await apiClient.get<ApiResponse<ApiPage<CmsProducerItem>>>(
-        "/api/v1/cms/producers",
-        {
-            params: {
-                page: 0,
-                size: 100,
-                sortBy: "displayOrder",
-                sortDir: "asc",
-            },
-        },
-    )
+export async function getProductProducers(): Promise<ProductProducerOption[]> {
+    const producers = await getAllProducerOptions()
 
-    return response.data.data.items.map<ProductProducerOption>((producer) => ({
+    return producers.map((producer) => ({
         id: producer.id,
         name: producer.name,
+        isActive: producer.isActive,
+        isPublished: producer.isPublished,
     }))
-}
-
-export async function getProducts() {
-    const [productsResponse, categories, producers] = await Promise.all([
-        apiClient.get<ApiResponse<ApiPage<CmsProductSummary>>>(
-            "/api/v1/cms/products",
-            {
-                params: {
-                    page: 0,
-                    size: 100,
-                    sortBy: "displayOrder",
-                    sortDir: "asc",
-                },
-            },
-        ),
-        getProductCategories(),
-        getProductProducers(),
-    ])
-
-    const products = productsResponse.data.data.items
-
-    const detailedProducts = await Promise.all(
-        products.map(async (product) => {
-            try {
-                return await getProductById(product.id)
-            } catch {
-                return mapProductFromApi(product)
-            }
-        }),
-    )
-
-    return detailedProducts.map((product) =>
-        hydrateProductRelations(product, categories, producers),
-    )
-}
-
-export async function getProductById(id: string) {
-    const [productResponse, categories, producers] = await Promise.all([
-        apiClient.get<ApiResponse<CmsProductDetail>>(`/api/v1/cms/products/${id}`),
-        getProductCategories(),
-        getProductProducers(),
-    ])
-
-    const product = mapProductFromApi(productResponse.data.data)
-
-    return hydrateProductRelations(product, categories, producers)
-}
-
-export async function createProduct(payload: ProductPayload) {
-    let createdProductId = ""
-
-    try {
-        const response = await apiClient.post<ApiResponse<CmsProductDetail>>(
-            "/api/v1/cms/products",
-            createProductRequest(payload),
-        )
-
-        const product = response.data.data
-        createdProductId = product.id
-
-        await apiClient.put(
-            `/api/v1/cms/products/${product.id}/translations/es`,
-            createTranslationRequest(payload),
-        )
-
-        await uploadProductImages(product.id, payload)
-
-        return getProductById(product.id)
-    } catch (error) {
-        if (createdProductId) {
-            await rollbackCreatedProduct(createdProductId)
-        }
-
-        throw error
-    }
-}
-
-export async function updateProduct(id: string, payload: ProductPayload) {
-    await apiClient.put<ApiResponse<CmsProductDetail>>(
-        `/api/v1/cms/products/${id}`,
-        createProductRequest(payload),
-    )
-
-    await apiClient.put(
-        `/api/v1/cms/products/${id}/translations/es`,
-        createTranslationRequest(payload),
-    )
-
-    await uploadProductImages(id, payload)
-
-    return getProductById(id)
-}
-
-export async function deleteProduct(id: string) {
-    await apiClient.delete(`/api/v1/cms/products/${id}`)
-}
-
-export async function publishProduct(id: string) {
-    const response = await apiClient.patch<ApiResponse<CmsProductDetail>>(
-        `/api/v1/cms/products/${id}/publish`,
-    )
-
-    return mapProductFromApi(response.data.data)
-}
-
-export async function unpublishProduct(id: string) {
-    const response = await apiClient.patch<ApiResponse<CmsProductDetail>>(
-        `/api/v1/cms/products/${id}/unpublish`,
-    )
-
-    return mapProductFromApi(response.data.data)
-}
-
-export async function archiveProduct(id: string) {
-    const response = await apiClient.patch<ApiResponse<CmsProductDetail>>(
-        `/api/v1/cms/products/${id}/archive`,
-    )
-
-    return mapProductFromApi(response.data.data)
-}
-
-export async function removeProductMedia(productId: string, productMediaId: string) {
-    await apiClient.delete(`/api/v1/cms/products/${productId}/media/${productMediaId}`)
 }

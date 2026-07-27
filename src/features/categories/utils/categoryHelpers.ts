@@ -1,6 +1,6 @@
 import type {
     CategoryImage,
-    CategoryLanguage,
+    CategoryLocalizedField,
     CategoryPayload,
 } from "../types/category.types"
 
@@ -13,6 +13,16 @@ export function createCategorySlug(value: string) {
         .replace(/[^a-z0-9\s-]/g, "")
         .replace(/\s+/g, "-")
         .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "")
+}
+
+function normalizeLocalizedField(
+    value: CategoryLocalizedField,
+): CategoryLocalizedField {
+    return {
+        es: value.es.trim(),
+        en: value.en.trim(),
+    }
 }
 
 export function createImageFromFile(file: File): CategoryImage {
@@ -39,52 +49,18 @@ export function createEmptyCategoryPayload(): CategoryPayload {
 }
 
 export function normalizeCategoryPayload(payload: CategoryPayload): CategoryPayload {
-    const esName = payload.name.es.trim()
-    const enName = payload.name.en.trim() || esName
-    const finalEsName = esName || enName
+    const name = normalizeLocalizedField(payload.name)
+    const slug = normalizeLocalizedField(payload.slug)
 
     return {
         ...payload,
-        name: {
-            es: finalEsName,
-            en: enName,
-        },
+        parentId: payload.parentId.trim(),
         slug: {
-            es: payload.slug.es || createCategorySlug(finalEsName),
-            en: payload.slug.en || createCategorySlug(enName),
+            es: slug.es || (name.es ? createCategorySlug(name.es) : ""),
+            en: slug.en || createCategorySlug(name.en),
         },
-        description: {
-            es: payload.description.es || payload.description.en,
-            en: payload.description.en || payload.description.es,
-        },
+        name,
+        description: normalizeLocalizedField(payload.description),
         displayOrder: String(Number(payload.displayOrder || 0)),
-        isVisible: payload.isActive ? payload.isVisible : false,
-    }
-}
-
-export function syncCategoryLanguageFields(
-    payload: CategoryPayload,
-    language: CategoryLanguage,
-): CategoryPayload {
-    if (language === "en") {
-        return {
-            ...payload,
-            name: { ...payload.name, en: payload.name.en || payload.name.es },
-            slug: { ...payload.slug, en: payload.slug.en || payload.slug.es },
-            description: {
-                ...payload.description,
-                en: payload.description.en || payload.description.es,
-            },
-        }
-    }
-
-    return {
-        ...payload,
-        name: { ...payload.name, es: payload.name.es || payload.name.en },
-        slug: { ...payload.slug, es: payload.slug.es || payload.slug.en },
-        description: {
-            ...payload.description,
-            es: payload.description.es || payload.description.en,
-        },
     }
 }

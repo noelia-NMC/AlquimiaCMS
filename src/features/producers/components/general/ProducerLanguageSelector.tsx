@@ -10,7 +10,7 @@ interface ProducerLanguageSelectorProps {
 
 const languageLabels: Record<ProducerLanguage, string> = {
     es: "Español",
-    en: "English",
+    en: "Inglés base",
 }
 
 export function ProducerLanguageSelector({
@@ -32,8 +32,8 @@ export function ProducerLanguageSelector({
             </button>
 
             {isOpen && (
-                <div className="absolute right-0 top-11 z-20 w-36 rounded-md border border-alquimia-border bg-alquimia-white p-1 shadow-xl">
-                    {(["es", "en"] as ProducerLanguage[]).map((item) => (
+                <div className="absolute right-0 top-11 z-20 w-40 rounded-md border border-alquimia-border bg-alquimia-white p-1 shadow-xl">
+                    {(["en", "es"] as ProducerLanguage[]).map((item) => (
                         <button
                             key={item}
                             type="button"

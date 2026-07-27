@@ -4,20 +4,22 @@ import type { ProductLanguage } from "../../types/product.types"
 interface ProductLanguageSelectorProps {
     language: ProductLanguage
     isOpen: boolean
+    disabled?: boolean
     onToggle: () => void
     onSelect: (language: ProductLanguage) => void
 }
 
 const languageLabels: Record<ProductLanguage, string> = {
-    es: "Español",
     en: "English",
+    es: "Español",
 }
 
-const languages: ProductLanguage[] = ["es", "en"]
+const languages: ProductLanguage[] = ["en", "es"]
 
 export function ProductLanguageSelector({
     language,
     isOpen,
+    disabled = false,
     onToggle,
     onSelect,
 }: ProductLanguageSelectorProps) {
@@ -26,21 +28,29 @@ export function ProductLanguageSelector({
             <button
                 type="button"
                 onClick={onToggle}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-alquimia-blue px-4 text-[13px] font-medium text-alquimia-white transition hover:bg-alquimia-black/90"
+                disabled={disabled}
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-alquimia-border bg-alquimia-white px-4 text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-60"
             >
                 <Globe2 size={15} />
                 {languageLabels[language]}
-                <ChevronDown size={15} />
+                <ChevronDown size={14} />
             </button>
 
-            {isOpen && (
-                <div className="absolute right-0 top-11 z-20 w-36 rounded-md border border-alquimia-border bg-alquimia-white p-1 shadow-xl">
+            {isOpen && !disabled && (
+                <div
+                    role="menu"
+                    className="absolute right-0 top-12 z-30 w-40 rounded-xl border border-alquimia-border bg-alquimia-white p-1.5 shadow-xl"
+                >
                     {languages.map((item) => (
                         <button
                             key={item}
                             type="button"
+                            role="menuitemradio"
+                            aria-checked={language === item}
                             onClick={() => onSelect(item)}
-                            className="flex h-9 w-full items-center justify-between rounded-md px-3 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
+                            className="flex h-9 w-full items-center justify-between rounded-lg px-3 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
                         >
                             {languageLabels[item]}
                             {language === item && <Check size={14} />}

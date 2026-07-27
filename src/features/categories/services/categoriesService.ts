@@ -77,6 +77,27 @@ interface CmsCategoryDetail extends CmsCategorySummary {
     updatedBy?: string
 }
 
+export interface CategoryListParams {
+    search?: string
+    isActive?: boolean
+    isVisible?: boolean
+    parentId?: string
+    page?: number
+    size?: number
+    sortBy?: string
+    sortDir?: "asc" | "desc"
+}
+
+export interface CategoryPage {
+    items: CategoryRecord[]
+    page: number
+    size: number
+    totalElements: number
+    totalPages: number
+    first: boolean
+    last: boolean
+}
+
 function formatDate(value?: string) {
     if (!value) {
         return ""
@@ -101,8 +122,15 @@ function mapMediaAsset(mediaItem?: CmsCategoryMedia | null): CategoryImage | nul
     return {
         id: mediaItem?.id,
         mediaAssetId: media.id,
-        name: media.originalFileName || media.fileName || media.altText || "Imagen de categoría",
-        dimensions: media.width && media.height ? `${media.width} x ${media.height}` : "Imagen cargada",
+        name:
+            media.originalFileName ||
+            media.fileName ||
+            media.altText ||
+            "Imagen de categoría",
+        dimensions:
+            media.width && media.height
+                ? `${media.width} x ${media.height}`
+                : "Imagen cargada",
         size: media.sizeBytes
             ? `${Math.max(1, Math.round(media.sizeBytes / 1024))} kB`
             : "Tamaño no disponible",
@@ -110,22 +138,28 @@ function mapMediaAsset(mediaItem?: CmsCategoryMedia | null): CategoryImage | nul
     }
 }
 
-function getMainImage(category: CmsCategorySummary | CmsCategoryDetail) {
+function getMainImage(
+    category: CmsCategorySummary | CmsCategoryDetail,
+): CategoryImage | null {
     if ("mediaItems" in category) {
-        const mainMedia = category.mediaItems?.find(
+        const mainImage = category.mediaItems?.find(
             (item) => item.mediaRole === "MAIN_IMAGE",
         )
 
-        return mapMediaAsset(mainMedia)
+        return mapMediaAsset(mainImage)
     }
 
     return mapMediaAsset(category.mainMedia)
 }
 
-function mapCategoryFromApi(category: CmsCategorySummary | CmsCategoryDetail): CategoryRecord {
+function mapCategoryFromApi(
+    category: CmsCategorySummary | CmsCategoryDetail,
+): CategoryRecord {
     const spanishTranslation =
         "translations" in category
-            ? category.translations?.find((translation) => translation.languageCode === "es")
+            ? category.translations?.find(
+                (translation) => translation.languageCode.toLowerCase() === "es",
+            )
             : null
 
     return {
@@ -161,7 +195,7 @@ function createCategoryRequest(payload: CategoryPayload) {
         description: payload.description.en,
         displayOrder: Number(payload.displayOrder || 0),
         isActive: payload.isActive,
-        isVisible: payload.isActive ? payload.isVisible : false,
+        isVisible: payload.isVisible,
     }
 }
 
@@ -190,28 +224,6 @@ async function uploadCategoryMediaAsset(file: File) {
     return response.data.data
 }
 
-async function uploadCategoryImage(categoryId: string, image: CategoryImage | null) {
-    if (!image?.file) {
-        return
-    }
-
-    const mediaAsset = await uploadCategoryMediaAsset(image.file)
-
-    await attachCategoryMedia(categoryId, mediaAsset.id, "MAIN_IMAGE")
-}
-
-async function uploadCategoryImages(categoryId: string, payload: CategoryPayload) {
-    await uploadCategoryImage(categoryId, payload.mainImage)
-}
-
-async function rollbackCreatedCategory(categoryId: string) {
-    try {
-        await deleteCategory(categoryId)
-    } catch {
-        //si falla elrollback, no hacemos nada ya que el error original es más relevante para el usuario
-    }
-}
-
 export function mapCategoryToPayload(category: CategoryRecord): CategoryPayload {
     return {
         parentId: category.parentId,
@@ -225,32 +237,52 @@ export function mapCategoryToPayload(category: CategoryRecord): CategoryPayload 
     }
 }
 
-export async function getCategories() {
+export async function getCategories(
+    params: CategoryListParams = {},
+): Promise<CategoryPage> {
     const response = await apiClient.get<ApiResponse<ApiPage<CmsCategorySummary>>>(
         "/api/v1/cms/product-categories",
         {
             params: {
-                page: 0,
-                size: 100,
-                sortBy: "displayOrder",
-                sortDir: "asc",
+                search: params.search?.trim() || undefined,
+                isActive: params.isActive,
+                isVisible: params.isVisible,
+                parentId: params.parentId || undefined,
+                page: params.page ?? 0,
+                size: params.size ?? 10,
+                sortBy: params.sortBy || "displayOrder",
+                sortDir: params.sortDir || "asc",
             },
         },
     )
 
-    const categories = response.data.data.items
+    const page = response.data.data
 
-    const detailedCategories = await Promise.all(
-        categories.map(async (category) => {
-            try {
-                return await getCategoryById(category.id)
-            } catch {
-                return mapCategoryFromApi(category)
-            }
-        }),
-    )
+    return {
+        ...page,
+        items: page.items.map(mapCategoryFromApi),
+    }
+}
 
-    return detailedCategories
+export async function getCategoryOptions() {
+    const categories: CategoryRecord[] = []
+    let currentPage = 0
+    let totalPages = 1
+
+    while (currentPage < totalPages) {
+        const response = await getCategories({
+            page: currentPage,
+            size: 100,
+            sortBy: "displayOrder",
+            sortDir: "asc",
+        })
+
+        categories.push(...response.items)
+        totalPages = response.totalPages
+        currentPage += 1
+    }
+
+    return categories
 }
 
 export async function getCategoryById(id: string) {
@@ -262,48 +294,31 @@ export async function getCategoryById(id: string) {
 }
 
 export async function createCategory(payload: CategoryPayload) {
-    let createdCategoryId = ""
+    const response = await apiClient.post<ApiResponse<CmsCategoryDetail>>(
+        "/api/v1/cms/product-categories",
+        createCategoryRequest(payload),
+    )
 
-    try {
-        const response = await apiClient.post<ApiResponse<CmsCategoryDetail>>(
-            "/api/v1/cms/product-categories",
-            createCategoryRequest(payload),
-        )
-
-        const category = response.data.data
-        createdCategoryId = category.id
-
-        await apiClient.put(
-            `/api/v1/cms/product-categories/${category.id}/translations/es`,
-            createCategoryTranslationRequest(payload),
-        )
-
-        await uploadCategoryImages(category.id, payload)
-
-        return getCategoryById(category.id)
-    } catch (error) {
-        if (createdCategoryId) {
-            await rollbackCreatedCategory(createdCategoryId)
-        }
-
-        throw error
-    }
+    return mapCategoryFromApi(response.data.data)
 }
 
 export async function updateCategory(id: string, payload: CategoryPayload) {
-    await apiClient.put<ApiResponse<CmsCategoryDetail>>(
+    const response = await apiClient.put<ApiResponse<CmsCategoryDetail>>(
         `/api/v1/cms/product-categories/${id}`,
         createCategoryRequest(payload),
     )
 
+    return mapCategoryFromApi(response.data.data)
+}
+
+export async function updateCategorySpanishTranslation(
+    id: string,
+    payload: CategoryPayload,
+) {
     await apiClient.put(
         `/api/v1/cms/product-categories/${id}/translations/es`,
         createCategoryTranslationRequest(payload),
     )
-
-    await uploadCategoryImages(id, payload)
-
-    return getCategoryById(id)
 }
 
 export async function deleteCategory(id: string) {
@@ -313,23 +328,59 @@ export async function deleteCategory(id: string) {
 export async function attachCategoryMedia(
     categoryId: string,
     mediaAssetId: string,
-    mediaRole = "MAIN_IMAGE",
 ) {
-    const response = await apiClient.post(
+    const response = await apiClient.post<ApiResponse<CmsCategoryMedia>>(
         `/api/v1/cms/product-categories/${categoryId}/media`,
         {
             mediaAssetId,
-            mediaRole,
+            mediaRole: "MAIN_IMAGE",
             displayOrder: 0,
             isActive: true,
         },
     )
 
-    return response.data
+    return response.data.data
 }
 
-export async function removeCategoryMedia(categoryId: string, categoryMediaId: string) {
+export async function removeCategoryMedia(
+    categoryId: string,
+    categoryMediaId: string,
+) {
     await apiClient.delete(
         `/api/v1/cms/product-categories/${categoryId}/media/${categoryMediaId}`,
     )
+}
+
+export async function replaceCategoryMedia(
+    categoryId: string,
+    previousImage: CategoryImage | null,
+    nextImage: CategoryImage | null,
+) {
+    if (!nextImage?.file) {
+        if (!nextImage && previousImage?.id) {
+            await removeCategoryMedia(categoryId, previousImage.id)
+        }
+
+        return
+    }
+
+    const mediaAsset = await uploadCategoryMediaAsset(nextImage.file)
+
+    if (previousImage?.id) {
+        await removeCategoryMedia(categoryId, previousImage.id)
+    }
+
+    try {
+        await attachCategoryMedia(categoryId, mediaAsset.id)
+    } catch (error) {
+        if (previousImage?.mediaAssetId) {
+            try {
+                await attachCategoryMedia(categoryId, previousImage.mediaAssetId)
+            } catch {
+                throw error
+            }
+        }
+
+        throw error
+    }
 }

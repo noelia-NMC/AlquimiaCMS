@@ -1,587 +1,743 @@
-import { useState } from "react"
-import { ArrowLeft, ChevronDown, Trash2 } from "lucide-react"
-import type {
-    ProductAttributePayload,
-    ProductAttributeRecord,
-} from "../../services/productAttributeService"
-import type {
-    ProductOfferPayload,
-    ProductOfferRecord,
-} from "../../services/productOfferService"
-import type { ProductRelatedRecord } from "../../services/productRelatedService"
-import type {
-    ProductVariantPayload,
-    ProductVariantRecord,
-} from "../../services/productVariantService"
-import type {
-    ProductCategoryOption,
-    ProductLanguage,
-    ProductPayload,
-    ProductProducerOption,
-    ProductRecord,
-    ProductStatus,
-} from "../../types/product.types"
-import { ProductDropzone } from "./ProductDropzone"
-import { ProductLanguageSelector } from "./ProductLanguageSelector"
-import { ProductOffersSection } from "./ProductOffersSection"
-import { ProductRelatedSection } from "./ProductRelatedSection"
-import { ProductStatusBadge } from "./ProductStatusBadge"
-import { ProductTabs } from "./ProductTabs"
-import { ProductVariantsSection } from "./ProductVariantsSection"
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  Globe2,
+  LoaderCircle,
+  Trash2,
+} from "lucide-react";
+import type { useProductsManagement } from "../../hooks/useProductsManagement";
+import type { ProductLanguage, ProductStatus } from "../../types/product.types";
+import { ProductAttributesSection } from "./ProductAttributesSection";
+import { ProductGeneralForm } from "./ProductGeneralForm";
+import { ProductLoyaltySection } from "./ProductLoyaltySection";
+import { ProductMediaSection } from "./ProductMediaSection";
+import { ProductOffersSection } from "./ProductOffersSection";
+import { ProductOptionGroupsSection } from "./ProductOptionGroupsSection";
+import { ProductRelatedSection } from "./ProductRelatedSection";
+import { ProductSecondaryCategoriesSection } from "./ProductSecondaryCategoriesSection";
+import { ProductTabs, type ProductTab } from "./ProductTabs";
+import { ProductVariantsSection } from "./ProductVariantsSection";
 
-type ProductRelationType = "RELATED" | "UPSELL" | "CROSS_SELL"
-type ProductTab = "general" | "variants" | "offers" | "related"
+type ProductsManagement = ReturnType<typeof useProductsManagement>;
 
 interface ProductDetailViewProps {
-    draft: ProductPayload
-    categories: ProductCategoryOption[]
-    producers: ProductProducerOption[]
-    relatedProducts: ProductRelatedRecord[]
-    availableRelatedProducts: ProductRecord[]
-    variants: ProductVariantRecord[]
-    variantDraft: ProductVariantPayload
-    editingVariantId: string | null
-    attributes: ProductAttributeRecord[]
-    attributeDraft: ProductAttributePayload
-    editingAttributeId: string | null
-    offers: ProductOfferRecord[]
-    offerDraft: ProductOfferPayload
-    editingOfferId: string | null
-    relatedProductId: string
-    relationType: ProductRelationType
-    language: ProductLanguage
-    isCreating: boolean
-    isSaving: boolean
-    isActionsOpen: boolean
-    isLanguageOpen: boolean
-    error: string
-    success: string
-    onOpenRelatedProduct: (productId: string) => void
-    onBack: () => void
-    onDraftChange: (field: keyof ProductPayload, value: ProductPayload[keyof ProductPayload]) => void
-    onLocalizedChange: (
-        field: "name" | "slug" | "shortDescription" | "description" | "content",
-        value: string,
-    ) => void
-    onNameChange: (value: string) => void
-    onSave: () => void
-    onDelete: () => void
-    onSetStatus: (status: ProductStatus) => void
-    onToggleActions: () => void
-    onLanguageToggle: () => void
-    onLanguageSelect: (language: ProductLanguage) => void
-    onMainImageChange: (file: File | null) => void
-    onHoverImageChange: (file: File | null) => void
-    onRelatedProductChange: (productId: string) => void
-    onRelationTypeChange: (relationType: ProductRelationType) => void
-    onCreateRelatedProduct: () => void
-    onDeleteRelatedProduct: (relatedId: string) => void
-    onVariantChange: (
-        field: keyof ProductVariantPayload,
-        value: ProductVariantPayload[keyof ProductVariantPayload],
-    ) => void
-    editingRelatedId: string | null
-    onEditRelatedProduct: (relatedProduct: ProductRelatedRecord) => void
-    onCancelRelatedEdit: () => void
-    onVariantOptionChange: (field: string, value: string) => void
-    onEditVariant: (variant: ProductVariantRecord) => void
-    onSaveVariant: () => void
-    onDeleteVariant: (variantId: string) => void
-    onCancelVariantEdit: () => void
-    onAttributeChange: (
-        field: keyof ProductAttributePayload,
-        value: ProductAttributePayload[keyof ProductAttributePayload],
-    ) => void
-    onEditAttribute: (attribute: ProductAttributeRecord) => void
-    onSaveAttribute: () => void
-    onDeleteAttribute: (attributeId: string) => void
-    onCancelAttributeEdit: () => void
-    onOfferChange: (
-        field: keyof ProductOfferPayload,
-        value: ProductOfferPayload[keyof ProductOfferPayload],
-    ) => void
-    onEditOffer: (offer: ProductOfferRecord) => void
-    onSaveOffer: () => void
-    onDeleteOffer: (offerId: string) => void
-    onCancelOfferEdit: () => void
+  management: ProductsManagement;
 }
 
-export function ProductDetailView({
+const statusLabels: Record<ProductStatus, string> = {
+  DRAFT: "Borrador",
+  PUBLISHED: "Publicado",
+  ARCHIVED: "Archivado",
+};
+
+const statusClasses: Record<ProductStatus, string> = {
+  DRAFT: "border-amber-200 bg-amber-50 text-amber-700",
+  PUBLISHED: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  ARCHIVED: "border-slate-200 bg-slate-100 text-slate-600",
+};
+
+const languageLabels: Record<ProductLanguage, string> = {
+  en: "English",
+  es: "Español",
+};
+
+function ProductLanguageMenu({
+  language,
+  isOpen,
+  disabled,
+  onToggle,
+  onSelect,
+}: {
+  language: ProductLanguage;
+  isOpen: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  onSelect: (language: ProductLanguage) => void;
+}) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onToggle}
+        disabled={disabled}
+        className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-alquimia-border bg-alquimia-white px-4 text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Globe2 size={15} />
+        {languageLabels[language]}
+        <ChevronDown size={14} />
+      </button>
+
+      {isOpen && !disabled && (
+        <div className="absolute right-0 top-12 z-30 w-40 rounded-xl border border-alquimia-border bg-alquimia-white p-1.5 shadow-xl">
+          {(["en", "es"] as ProductLanguage[]).map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => onSelect(item)}
+              className="flex h-9 w-full items-center justify-between rounded-lg px-3 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
+            >
+              {languageLabels[item]}
+              {language === item && <Check size={14} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DeleteProductModal({
+  productName,
+  isDeleting,
+  onCancel,
+  onConfirm,
+}: {
+  productName: string;
+  isDeleting: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/35 px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-product-title"
+    >
+      <div className="w-full max-w-[400px] rounded-2xl border border-alquimia-border bg-alquimia-white px-6 py-6 text-center shadow-2xl">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600">
+          <Trash2 size={25} />
+        </div>
+
+        <h2
+          id="delete-product-title"
+          className="mt-4 text-[18px] font-semibold text-alquimia-black"
+        >
+          Eliminar producto
+        </h2>
+
+        <p className="mt-2 text-[13px] leading-5 text-alquimia-muted">
+          ¿Seguro que deseas eliminar <strong>{productName}</strong>? Esta
+          acción no se puede deshacer.
+        </p>
+
+        <div className="mt-6 flex justify-center gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isDeleting}
+            className="h-10 rounded-lg border border-alquimia-border bg-alquimia-white px-5 text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isDeleting}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-red-600 px-5 text-[13px] font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isDeleting ? (
+              <LoaderCircle size={15} className="animate-spin" />
+            ) : (
+              <Trash2 size={15} />
+            )}
+            {isDeleting ? "Eliminando..." : "Eliminar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ProductDetailView({ management }: ProductDetailViewProps) {
+  const [currentTab, setCurrentTab] = useState<ProductTab>("general");
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const loadedTabsRef = useRef<Set<ProductTab>>(new Set());
+  const {
+    selectedProductId,
     draft,
     categories,
     producers,
-    relatedProducts,
     availableRelatedProducts,
-    variants,
-    variantDraft,
-    editingVariantId,
-    offers,
-    offerDraft,
-    editingOfferId,
-    relatedProductId,
-    relationType,
     language,
     isCreating,
-    isSaving,
+    isSavingProduct,
+    deletingProductId,
     isActionsOpen,
     isLanguageOpen,
-    editingRelatedId,
-    onEditRelatedProduct,
-    onCancelRelatedEdit,
-    onOpenRelatedProduct,
-    onBack,
-    onDraftChange,
-    onLocalizedChange,
-    onNameChange,
-    onSave,
-    onDelete,
-    onSetStatus,
-    onToggleActions,
-    onLanguageToggle,
-    onLanguageSelect,
-    onMainImageChange,
-    onHoverImageChange,
-    onRelatedProductChange,
-    onRelationTypeChange,
-    onCreateRelatedProduct,
-    onDeleteRelatedProduct,
-    onVariantChange,
-    onVariantOptionChange,
-    onEditVariant,
-    onSaveVariant,
-    onDeleteVariant,
-    onCancelVariantEdit,
-    onOfferChange,
-    onEditOffer,
-    onSaveOffer,
-    onDeleteOffer,
-    onCancelOfferEdit,
-}: ProductDetailViewProps) {
-    const languageLabel = language === "es" ? "Español" : "Inglés"
-    const [currentTab, setCurrentTab] = useState<ProductTab>("general")
+    variantsManagement,
+    attributesManagement,
+    offersManagement,
+    relatedManagement,
+    secondaryCategoriesManagement,
+    loyaltyManagement,
+    optionGroupsManagement,
+  } = management;
+
+  useEffect(() => {
+    setCurrentTab("general");
+    setIsDeleteModalOpen(false);
+    loadedTabsRef.current = new Set();
+  }, [selectedProductId, isCreating]);
+
+  useEffect(() => {
+    if (currentTab === "variants" && draft.productType !== "VARIABLE") {
+      setCurrentTab("general");
+    }
+  }, [currentTab, draft.productType]);
+
+  useEffect(() => {
+    if (
+      isCreating ||
+      !selectedProductId ||
+      currentTab === "general" ||
+      currentTab === "media" ||
+      loadedTabsRef.current.has(currentTab)
+    ) {
+      return;
+    }
+
+    loadedTabsRef.current.add(currentTab);
+
+    if (currentTab === "variants") {
+      void variantsManagement.loadVariants(selectedProductId);
+      return;
+    }
+
+    if (currentTab === "options") {
+      void optionGroupsManagement.loadProductOptionGroups(selectedProductId);
+      return;
+    }
+
+    if (currentTab === "categories") {
+      void secondaryCategoriesManagement.loadSecondaryCategories(
+        selectedProductId,
+      );
+      return;
+    }
+
+    if (currentTab === "attributes") {
+      void attributesManagement.loadAttributes(selectedProductId);
+      return;
+    }
+
+    if (currentTab === "offers") {
+      void Promise.all([
+        offersManagement.loadOffers(selectedProductId),
+        variantsManagement.loadVariants(selectedProductId),
+      ]);
+      return;
+    }
+
+    if (currentTab === "related") {
+      void Promise.all([
+        relatedManagement.loadRelatedProducts(selectedProductId),
+        management.loadAvailableRelatedProducts(),
+      ]);
+      return;
+    }
+
+    void loyaltyManagement.loadProductLoyalty(selectedProductId);
+  }, [currentTab, isCreating, selectedProductId]);
+
+  const productName =
+    draft.name[language].trim() ||
+    draft.name.en.trim() ||
+    draft.name.es.trim() ||
+    "Nuevo producto";
+  const isDeleting =
+    selectedProductId !== null && deletingProductId === selectedProductId;
+  const isHeaderBusy = isSavingProduct || isDeleting;
+
+  function toggleActionsMenu() {
+    management.setIsActionsOpen((currentValue) => !currentValue);
+    management.setIsLanguageOpen(false);
+  }
+
+  function toggleLanguageMenu() {
+    management.setIsLanguageOpen((currentValue) => !currentValue);
+    management.setIsActionsOpen(false);
+  }
+
+  function renderCurrentSection() {
+    if (currentTab === "general") {
+      return (
+        <ProductGeneralForm
+          draft={draft}
+          categories={categories}
+          producers={producers}
+          language={language}
+          disabled={isHeaderBusy}
+          onDraftChange={management.handleDraftChange}
+          onLocalizedChange={management.handleLocalizedChange}
+        />
+      );
+    }
+
+    if (currentTab === "media") {
+      return (
+        <ProductMediaSection
+          isCreating={isCreating}
+          productId={selectedProductId}
+          onNotice={(type, message) => management.setNotice({ type, message })}
+          getErrorMessage={management.getProductErrorMessage}
+          onRefreshProduct={async () => {
+            await management.refreshSelectedProduct();
+          }}
+        />
+      );
+    }
+
+    if (currentTab === "variants") {
+      return (
+        <ProductVariantsSection
+          isCreating={isCreating}
+          language={language}
+          variants={variantsManagement.variants}
+          variantDraft={variantsManagement.variantDraft}
+          editingVariantId={variantsManagement.editingVariantId}
+          isLoadingVariants={variantsManagement.isLoadingVariants}
+          isSavingVariant={variantsManagement.isSavingVariant}
+          deletingVariantId={variantsManagement.deletingVariantId}
+          onVariantChange={variantsManagement.handleVariantChange}
+          onVariantNameChange={variantsManagement.handleVariantNameChange}
+          onVariantOptionChange={variantsManagement.handleVariantOptionChange}
+          onRemoveVariantOption={variantsManagement.handleRemoveVariantOption}
+          onEditVariant={variantsManagement.handleEditVariant}
+          onSaveVariant={() =>
+            void variantsManagement.handleSaveVariant(selectedProductId)
+          }
+          onDeleteVariant={(variantId) =>
+            void variantsManagement.handleDeleteVariant(
+              selectedProductId,
+              variantId,
+            )
+          }
+          onCancelVariantEdit={variantsManagement.resetVariantForm}
+        />
+      );
+    }
+
+    if (currentTab === "options") {
+      return (
+        <ProductOptionGroupsSection
+          isCreating={isCreating}
+          optionGroups={optionGroupsManagement.optionGroups}
+          optionAssignments={optionGroupsManagement.optionAssignments}
+          optionGroupDraft={optionGroupsManagement.optionGroupDraft}
+          optionAssignmentDraft={optionGroupsManagement.optionAssignmentDraft}
+          editingOptionGroupId={optionGroupsManagement.editingOptionGroupId}
+          editingAssignmentGroupId={
+            optionGroupsManagement.editingAssignmentGroupId
+          }
+          isLoadingOptionGroups={optionGroupsManagement.isLoadingOptionGroups}
+          isLoadingOptionGroupDetail={
+            optionGroupsManagement.isLoadingOptionGroupDetail
+          }
+          isLoadingOptionAssignments={
+            optionGroupsManagement.isLoadingOptionAssignments
+          }
+          isSavingOptionGroup={optionGroupsManagement.isSavingOptionGroup}
+          isSavingOptionAssignment={
+            optionGroupsManagement.isSavingOptionAssignment
+          }
+          deletingOptionGroupId={optionGroupsManagement.deletingOptionGroupId}
+          removingAssignmentGroupId={
+            optionGroupsManagement.removingAssignmentGroupId
+          }
+          onOptionGroupChange={optionGroupsManagement.handleOptionGroupChange}
+          onOptionValueChange={optionGroupsManagement.handleOptionValueChange}
+          onAddOptionValue={optionGroupsManagement.handleAddOptionValue}
+          onRemoveOptionValue={optionGroupsManagement.handleRemoveOptionValue}
+          onEditOptionGroup={(groupId) =>
+            void optionGroupsManagement.handleEditOptionGroup(groupId)
+          }
+          onSaveOptionGroup={() =>
+            void optionGroupsManagement.handleSaveOptionGroup(selectedProductId)
+          }
+          onDeleteOptionGroup={(groupId) =>
+            void optionGroupsManagement.handleDeleteOptionGroup(
+              selectedProductId,
+              groupId,
+            )
+          }
+          onCancelOptionGroupEdit={optionGroupsManagement.resetOptionGroupForm}
+          onOptionAssignmentChange={
+            optionGroupsManagement.handleOptionAssignmentChange
+          }
+          onEditOptionAssignment={
+            optionGroupsManagement.handleEditOptionAssignment
+          }
+          onSaveOptionAssignment={() =>
+            void optionGroupsManagement.handleSaveOptionAssignment(
+              selectedProductId,
+            )
+          }
+          onRemoveOptionAssignment={(optionGroupId) =>
+            void optionGroupsManagement.handleRemoveOptionAssignment(
+              selectedProductId,
+              optionGroupId,
+            )
+          }
+          onCancelOptionAssignmentEdit={
+            optionGroupsManagement.resetOptionAssignmentForm
+          }
+        />
+      );
+    }
+
+    if (currentTab === "categories") {
+      return (
+        <ProductSecondaryCategoriesSection
+          isCreating={isCreating}
+          primaryCategoryId={draft.primaryCategoryId || null}
+          categories={categories}
+          secondaryCategories={
+            secondaryCategoriesManagement.secondaryCategories
+          }
+          secondaryCategoryDraft={
+            secondaryCategoriesManagement.secondaryCategoryDraft
+          }
+          editingSecondaryCategoryId={
+            secondaryCategoriesManagement.editingSecondaryCategoryId
+          }
+          isLoadingSecondaryCategories={
+            secondaryCategoriesManagement.isLoadingSecondaryCategories
+          }
+          isSavingSecondaryCategory={
+            secondaryCategoriesManagement.isSavingSecondaryCategory
+          }
+          deletingSecondaryCategoryId={
+            secondaryCategoriesManagement.deletingSecondaryCategoryId
+          }
+          onSecondaryCategoryChange={
+            secondaryCategoriesManagement.handleSecondaryCategoryChange
+          }
+          onSaveSecondaryCategory={() =>
+            void secondaryCategoriesManagement.handleSaveSecondaryCategory(
+              selectedProductId,
+              draft.primaryCategoryId || null,
+            )
+          }
+          onEditSecondaryCategory={
+            secondaryCategoriesManagement.handleEditSecondaryCategory
+          }
+          onDeleteSecondaryCategory={(categoryId) =>
+            void secondaryCategoriesManagement.handleDeleteSecondaryCategory(
+              selectedProductId,
+              categoryId,
+            )
+          }
+          onCancelSecondaryCategoryEdit={
+            secondaryCategoriesManagement.resetSecondaryCategoryForm
+          }
+        />
+      );
+    }
+
+    if (currentTab === "attributes") {
+      return (
+        <ProductAttributesSection
+          isCreating={isCreating}
+          language={language}
+          attributes={attributesManagement.attributes}
+          attributeDraft={attributesManagement.attributeDraft}
+          editingAttributeId={attributesManagement.editingAttributeId}
+          isLoadingAttributes={attributesManagement.isLoadingAttributes}
+          isLoadingAttributeDetail={
+            attributesManagement.isLoadingAttributeDetail
+          }
+          isSavingAttribute={attributesManagement.isSavingAttribute}
+          deletingAttributeId={attributesManagement.deletingAttributeId}
+          onAttributeChange={attributesManagement.handleAttributeChange}
+          onAttributeLocalizedChange={
+            attributesManagement.handleAttributeLocalizedChange
+          }
+          onEditAttribute={(attribute) =>
+            void attributesManagement.handleEditAttribute(
+              selectedProductId,
+              attribute,
+            )
+          }
+          onSaveAttribute={() =>
+            void attributesManagement.handleSaveAttribute(selectedProductId)
+          }
+          onDeleteAttribute={(attributeId) =>
+            void attributesManagement.handleDeleteAttribute(
+              selectedProductId,
+              attributeId,
+            )
+          }
+          onCancelAttributeEdit={attributesManagement.resetAttributeForm}
+        />
+      );
+    }
+
+    if (currentTab === "offers") {
+      return (
+        <ProductOffersSection
+          isCreating={isCreating}
+          language={language}
+          offers={offersManagement.offers}
+          variants={variantsManagement.variants}
+          offerDraft={offersManagement.offerDraft}
+          editingOfferId={offersManagement.editingOfferId}
+          isLoadingOffers={offersManagement.isLoadingOffers}
+          isLoadingOfferDetail={offersManagement.isLoadingOfferDetail}
+          isSavingOffer={offersManagement.isSavingOffer}
+          deletingOfferId={offersManagement.deletingOfferId}
+          onOfferChange={offersManagement.handleOfferChange}
+          onOfferLocalizedChange={offersManagement.handleOfferLocalizedChange}
+          onSaveOffer={() =>
+            void offersManagement.handleSaveOffer(selectedProductId)
+          }
+          onEditOffer={(offer) =>
+            void offersManagement.handleEditOffer(selectedProductId, offer)
+          }
+          onDeleteOffer={(offerId) =>
+            void offersManagement.handleDeleteOffer(selectedProductId, offerId)
+          }
+          onCancelOfferEdit={offersManagement.resetOfferForm}
+        />
+      );
+    }
+
+    if (currentTab === "related") {
+      return (
+        <ProductRelatedSection
+          isCreating={isCreating}
+          currentProductId={selectedProductId}
+          relatedProducts={relatedManagement.relatedProducts}
+          availableRelatedProducts={availableRelatedProducts}
+          relatedDraft={relatedManagement.relatedDraft}
+          editingRelatedId={relatedManagement.editingRelatedId}
+          isLoading={relatedManagement.isLoadingRelatedProducts}
+          isLoadingDetail={relatedManagement.isLoadingRelatedDetail}
+          isSaving={relatedManagement.isSavingRelatedProduct}
+          deletingRelatedId={relatedManagement.deletingRelatedId}
+          onRelatedChange={relatedManagement.handleRelatedChange}
+          onSaveRelatedProduct={() =>
+            void relatedManagement.handleSaveRelatedProduct(selectedProductId)
+          }
+          onEditRelatedProduct={(relatedProduct) =>
+            void relatedManagement.handleEditRelatedProduct(
+              selectedProductId,
+              relatedProduct,
+            )
+          }
+          onDeleteRelatedProduct={(relatedId) =>
+            void relatedManagement.handleDeleteRelatedProduct(
+              selectedProductId,
+              relatedId,
+            )
+          }
+          onCancelRelatedEdit={relatedManagement.resetRelatedForm}
+          onOpenProduct={(productId) =>
+            void management.handleOpenRelatedProduct(productId)
+          }
+        />
+      );
+    }
 
     return (
-        <section className="space-y-5 font-alquimia-sans">
-            <div className="flex flex-col gap-4 border-b border-alquimia-border pb-3 md:flex-row md:items-center md:justify-between">
-                <div className="flex min-w-0 items-center gap-3">
-                    <button
-                        type="button"
-                        onClick={onBack}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream"
-                        aria-label="Volver a productos"
-                    >
-                        <ArrowLeft size={18} />
-                    </button>
+      <ProductLoyaltySection
+        isCreating={isCreating}
+        loyaltyConfiguration={loyaltyManagement.loyaltyConfiguration}
+        productRewardPointsDraft={loyaltyManagement.productRewardPointsDraft}
+        variantRewardPointsDrafts={loyaltyManagement.variantRewardPointsDrafts}
+        isLoadingLoyalty={loyaltyManagement.isLoadingLoyalty}
+        isSavingProductRewardPoints={
+          loyaltyManagement.isSavingProductRewardPoints
+        }
+        savingVariantRewardPointsId={
+          loyaltyManagement.savingVariantRewardPointsId
+        }
+        onProductRewardPointsChange={
+          loyaltyManagement.handleProductRewardPointsChange
+        }
+        onVariantRewardPointsChange={
+          loyaltyManagement.handleVariantRewardPointsChange
+        }
+        onSaveProductRewardPoints={() =>
+          void loyaltyManagement.handleSaveProductRewardPoints(
+            selectedProductId,
+          )
+        }
+        onSaveVariantRewardPoints={(variantId) =>
+          void loyaltyManagement.handleSaveVariantRewardPoints(
+            selectedProductId,
+            variantId,
+          )
+        }
+      />
+    );
+  }
 
-                    <div className="min-w-0">
-                        <h1 className="truncate text-[28px] font-medium leading-tight tracking-[-0.04em] text-alquimia-black">
-                            {draft.name[language] || "Nuevo producto"}
-                        </h1>
+  return (
+    <section className="space-y-5 font-alquimia-sans">
+      {isDeleteModalOpen && !isCreating && (
+        <DeleteProductModal
+          productName={productName}
+          isDeleting={isDeleting}
+          onCancel={() => setIsDeleteModalOpen(false)}
+          onConfirm={() => void management.handleDelete()}
+        />
+      )}
 
-                        <p className="mt-1 text-[12px] text-alquimia-muted">
-                            Editando contenido en {languageLabel}
-                        </p>
-                    </div>
-                </div>
+      <header className="flex flex-col gap-4 border-b border-alquimia-border pb-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={management.handleBack}
+            disabled={isHeaderBusy}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Volver al listado de productos"
+          >
+            <ArrowLeft size={18} />
+          </button>
 
-                <div className="flex flex-wrap items-center gap-4 md:justify-end">
-                    <ProductStatusBadge status={draft.status} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="max-w-full truncate text-[26px] font-semibold leading-tight tracking-[-0.04em] text-alquimia-black sm:text-[30px]">
+                {productName}
+              </h1>
 
-                    <ProductLanguageSelector
-                        language={language}
-                        isOpen={isLanguageOpen}
-                        onToggle={onLanguageToggle}
-                        onSelect={onLanguageSelect}
-                    />
-
-                    <div className="relative flex">
-                        <button
-                            type="button"
-                            onClick={onSave}
-                            disabled={isSaving}
-                            className="inline-flex h-9 items-center justify-center rounded-l-md bg-alquimia-black px-4 text-[13px] font-medium text-alquimia-white transition hover:bg-alquimia-black/90 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                            {isSaving ? "Guardando..." : "Guardar"}
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={onToggleActions}
-                            className="inline-flex h-9 w-9 items-center justify-center rounded-r-md border-l border-alquimia-white/20 bg-alquimia-black text-alquimia-white transition hover:bg-alquimia-black/90"
-                            aria-label="Abrir acciones"
-                        >
-                            <ChevronDown size={15} />
-                        </button>
-
-                        {isActionsOpen && (
-                            <div className="absolute right-0 top-11 z-20 w-48 rounded-md border border-alquimia-border bg-alquimia-white p-2 shadow-xl">
-                                <button
-                                    type="button"
-                                    onClick={onSave}
-                                    className="flex h-9 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
-                                >
-                                    Guardar cambios
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        onSetStatus(draft.status === "published" ? "draft" : "published")
-                                    }
-                                    className="flex h-9 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
-                                >
-                                    {draft.status === "published" ? "Pasar a borrador" : "Publicar"}
-                                </button>
-
-                                {!isCreating && draft.status !== "archived" && (
-                                    <button
-                                        type="button"
-                                        onClick={() => onSetStatus("archived")}
-                                        className="flex h-9 w-full items-center rounded-md px-3 text-left text-[13px] font-medium text-alquimia-black transition hover:bg-alquimia-cream"
-                                    >
-                                        Archivar
-                                    </button>
-                                )}
-
-                                {!isCreating && (
-                                    <button
-                                        type="button"
-                                        onClick={onDelete}
-                                        className="mt-2 flex h-9 w-full items-center gap-2 rounded-md bg-alquimia-danger px-3 text-left text-[13px] font-medium text-alquimia-white transition hover:bg-alquimia-danger/90"
-                                    >
-                                        <Trash2 size={14} />
-                                        Eliminar
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </div>
+              <span
+                className={`rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${statusClasses[draft.status]}`}
+              >
+                {statusLabels[draft.status]}
+              </span>
             </div>
 
-            <ProductTabs value={currentTab} onChange={setCurrentTab} />
+            <p className="mt-1 text-[12px] text-alquimia-muted">
+              {isCreating
+                ? "Completa la información base para crear el producto."
+                : `Editando contenido en ${languageLabels[language]}.`}
+            </p>
+          </div>
+        </div>
 
-            {currentTab === "general" && (
-                <div className="space-y-5">
-                    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-                        <div className="border border-alquimia-border bg-alquimia-white px-5 py-5">
-                            <div className="mb-4">
-                                <h2 className="text-[15px] font-semibold text-alquimia-black">
-                                    Información del producto
-                                </h2>
-                                <p className="mt-1 text-[12px] text-alquimia-muted">
-                                    Completa los textos que verá el cliente en la página del producto.
-                                </p>
-                            </div>
+        <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+          <ProductLanguageMenu
+            language={language}
+            isOpen={isLanguageOpen}
+            disabled={isHeaderBusy}
+            onToggle={toggleLanguageMenu}
+            onSelect={management.handleLanguageSelect}
+          />
 
-                            <div className="space-y-4">
-                                <label className="block">
-                                    <span className="text-[13px] font-medium text-alquimia-black">
-                                        Nombre del producto*
-                                    </span>
-                                    <input
-                                        type="text"
-                                        value={draft.name[language]}
-                                        onChange={(event) => onNameChange(event.target.value)}
-                                        placeholder="Ejemplo: Café Geisha"
-                                        className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                    />
-                                </label>
+          <div className="relative flex">
+            <button
+              type="button"
+              onClick={() => void management.handleSave()}
+              disabled={isHeaderBusy}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-l-lg bg-alquimia-black px-5 text-[13px] font-semibold text-alquimia-white transition hover:bg-alquimia-black/90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSavingProduct && (
+                <LoaderCircle size={15} className="animate-spin" />
+              )}
+              {isSavingProduct ? "Guardando..." : "Guardar"}
+            </button>
 
-                                <label className="block">
-                                    <span className="text-[13px] font-medium text-alquimia-black">
-                                        Enlace del producto (Slug)*
-                                    </span>
-                                    <input
-                                        type="text"
-                                        value={draft.slug[language]}
-                                        onChange={(event) =>
-                                            onLocalizedChange("slug", event.target.value)
-                                        }
-                                        className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                    />
-                                    <p className="mt-1 text-[12px] text-alquimia-muted">
-                                        Se genera desde el nombre. Ejemplo: www.alquimia.com/productos/
-                                        {draft.slug[language] || "nuevo-producto"}
-                                    </p>
-                                </label>
+            <button
+              type="button"
+              onClick={toggleActionsMenu}
+              disabled={isHeaderBusy}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-r-lg border-l border-white/20 bg-alquimia-black text-alquimia-white transition hover:bg-alquimia-black/90 disabled:cursor-not-allowed disabled:opacity-60"
+              aria-label="Abrir acciones del producto"
+            >
+              <ChevronDown size={15} />
+            </button>
 
-                                <label className="block">
-                                    <span className="text-[13px] font-medium text-alquimia-black">
-                                        Resumen para tarjetas
-                                    </span>
-                                    <input
-                                        type="text"
-                                        value={draft.shortDescription[language]}
-                                        onChange={(event) =>
-                                            onLocalizedChange("shortDescription", event.target.value)
-                                        }
-                                        placeholder="Texto corto para mostrar en listados o tarjetas."
-                                        className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                    />
-                                </label>
+            {isActionsOpen && !isHeaderBusy && (
+              <div className="absolute right-0 top-12 z-30 w-56 rounded-xl border border-alquimia-border bg-alquimia-white p-2 shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => void management.handleSave()}
+                  className="flex h-10 w-full items-center rounded-lg px-3 text-left text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream"
+                >
+                  Guardar cambios
+                </button>
 
-                                <label className="block">
-                                    <span className="text-[13px] font-medium text-alquimia-black">
-                                        Descripción principal
-                                    </span>
-                                    <textarea
-                                        value={draft.description[language]}
-                                        onChange={(event) =>
-                                            onLocalizedChange("description", event.target.value)
-                                        }
-                                        rows={4}
-                                        placeholder="Describe el producto de forma clara para el cliente."
-                                        className="mt-2 w-full resize-y rounded-md border border-alquimia-border bg-alquimia-white px-3 py-3 text-[13px] leading-5 text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                    />
-                                </label>
+                {draft.status !== "PUBLISHED" && (
+                  <button
+                    type="button"
+                    onClick={() => void management.handleSetStatus("PUBLISHED")}
+                    className="flex h-10 w-full items-center rounded-lg px-3 text-left text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream"
+                  >
+                    Publicar producto
+                  </button>
+                )}
 
-                                <label className="block">
-                                    <span className="text-[13px] font-medium text-alquimia-black">
-                                        Información adicional
-                                    </span>
-                                    <textarea
-                                        value={draft.content[language]}
-                                        onChange={(event) =>
-                                            onLocalizedChange("content", event.target.value)
-                                        }
-                                        rows={5}
-                                        placeholder="Agrega detalles extra como proceso, notas, preparación o historia."
-                                        className="mt-2 w-full resize-y rounded-md border border-alquimia-border bg-alquimia-white px-3 py-3 text-[13px] leading-5 text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                    />
-                                </label>
-                            </div>
-                        </div>
+                {draft.status !== "DRAFT" && (
+                  <button
+                    type="button"
+                    onClick={() => void management.handleSetStatus("DRAFT")}
+                    className="flex h-10 w-full items-center rounded-lg px-3 text-left text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream"
+                  >
+                    Mover a borrador
+                  </button>
+                )}
 
-                        <aside className="space-y-5">
-                            <div className="border border-alquimia-border bg-alquimia-white px-5 py-5">
-                                <h2 className="text-[15px] font-semibold text-alquimia-black">
-                                    Datos generales
-                                </h2>
+                {draft.status !== "ARCHIVED" && (
+                  <button
+                    type="button"
+                    onClick={() => void management.handleSetStatus("ARCHIVED")}
+                    className="flex h-10 w-full items-center rounded-lg px-3 text-left text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream"
+                  >
+                    Archivar producto
+                  </button>
+                )}
 
-                                <div className="mt-4 space-y-4">
-                                    <label className="block">
-                                        <span className="text-[13px] font-medium text-alquimia-black">
-                                            Categoría principal*
-                                        </span>
-                                        <select
-                                            value={draft.primaryCategoryId}
-                                            onChange={(event) =>
-                                                onDraftChange("primaryCategoryId", event.target.value)
-                                            }
-                                            className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                        >
-                                            <option value="">Seleccionar categoría</option>
-                                            {categories.map((category) => (
-                                                <option key={category.id} value={category.id}>
-                                                    {category.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
+                {!isCreating && (
+                  <>
+                    <div className="my-1 border-t border-alquimia-border" />
 
-                                    <label className="block">
-                                        <span className="text-[13px] font-medium text-alquimia-black">
-                                            Productor / proveedor
-                                        </span>
-                                        <select
-                                            value={draft.producerId}
-                                            onChange={(event) =>
-                                                onDraftChange("producerId", event.target.value)
-                                            }
-                                            className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                        >
-                                            <option value="">Sin productor</option>
-                                            {producers.map((producer) => (
-                                                <option key={producer.id} value={producer.id}>
-                                                    {producer.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-
-                                    <label className="block">
-                                        <span className="text-[13px] font-medium text-alquimia-black">
-                                            Código del producto (SKU)*
-                                        </span>
-                                        <input
-                                            type="text"
-                                            value={draft.sku}
-                                            onChange={(event) =>
-                                                onDraftChange("sku", event.target.value)
-                                            }
-                                            placeholder="Se genera automáticamente"
-                                            className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-soft px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                        />
-                                        <p className="mt-1 text-[12px] text-alquimia-muted">
-                                            Se genera automáticamente al escribir el nombre, pero puedes ajustarlo si hace falta.
-                                        </p>
-                                    </label>
-
-                                    <label className="block">
-                                        <span className="text-[13px] font-medium text-alquimia-black">
-                                            Tipo de presentación
-                                        </span>
-                                        <select
-                                            value={draft.productType}
-                                            onChange={(event) =>
-                                                onDraftChange("productType", event.target.value)
-                                            }
-                                            className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                        >
-                                            <option value="STANDARD">Producto simple</option>
-                                            <option value="VARIABLE">Producto con presentaciones</option>
-                                        </select>
-                                        <p className="mt-1 text-[12px] text-alquimia-muted">
-                                            Usa presentaciones si el producto tiene tamaños, formatos o precios diferentes.
-                                        </p>
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div className="border border-alquimia-border bg-alquimia-white px-5 py-5">
-                                <h2 className="text-[15px] font-semibold text-alquimia-black">
-                                    Información comercial
-                                </h2>
-
-                                <div className="mt-4 space-y-4">
-                                    <label className="block">
-                                        <span className="text-[13px] font-medium text-alquimia-black">
-                                            Precio de venta*
-                                        </span>
-                                        <div className="mt-2 flex h-10 items-center rounded-md border border-alquimia-border bg-alquimia-white px-3">
-                                            <input
-                                                type="text"
-                                                value={draft.price}
-                                                onChange={(event) =>
-                                                    onDraftChange("price", event.target.value)
-                                                }
-                                                placeholder="0"
-                                                className="h-full flex-1 bg-transparent text-[13px] text-alquimia-black outline-none"
-                                            />
-                                            <span className="text-[12px] text-alquimia-muted">BOB</span>
-                                        </div>
-                                    </label>
-
-                                    <label className="block">
-                                        <span className="text-[13px] font-medium text-alquimia-black">
-                                            Orden de aparición
-                                        </span>
-                                        <input
-                                            type="number"
-                                            min={0}
-                                            value={draft.displayOrder}
-                                            onChange={(event) =>
-                                                onDraftChange("displayOrder", event.target.value)
-                                            }
-                                            className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
-                                        />
-                                        <p className="mt-1 text-[12px] text-alquimia-muted">
-                                            Mientras más bajo sea el número, más arriba aparecerá.
-                                        </p>
-                                    </label>
-
-                                    <label className="flex items-start gap-2">
-                                        <input
-                                            type="checkbox"
-                                            checked={draft.isFeatured}
-                                            onChange={(event) =>
-                                                onDraftChange("isFeatured", event.target.checked)
-                                            }
-                                            className="mt-0.5 h-4 w-4 rounded border-alquimia-border"
-                                        />
-                                        <span className="text-[13px] font-medium text-alquimia-black">
-                                            Mostrar como producto destacado
-                                            <span className="mt-1 block text-[12px] font-normal text-alquimia-muted">
-                                                Actívalo si debe verse en secciones principales o destacadas.
-                                            </span>
-                                        </span>
-                                    </label>
-                                </div>
-                            </div>
-                        </aside>
-                    </div>
-
-                    <div className="border border-alquimia-border bg-alquimia-white px-5 py-5">
-                        <div className="mb-4">
-                            <h2 className="text-[15px] font-semibold text-alquimia-black">
-                                Imágenes del producto
-                            </h2>
-                            <p className="mt-1 text-[12px] text-alquimia-muted">
-                                Selecciona las imágenes y revisa la vista previa antes de guardar.
-                            </p>
-                        </div>
-
-                        <div className="grid gap-4 md:grid-cols-2">
-                            <ProductDropzone
-                                label="Imagen principal"
-                                image={draft.mainImage}
-                                onChange={onMainImageChange}
-                            />
-
-                            <ProductDropzone
-                                label="Imagen al pasar el cursor"
-                                image={draft.hoverImage}
-                                onChange={onHoverImageChange}
-                            />
-                        </div>
-                    </div>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        management.setIsActionsOpen(false);
+                        setIsDeleteModalOpen(true);
+                      }}
+                      className="flex h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-[13px] font-semibold text-red-600 transition hover:bg-red-50"
+                    >
+                      <Trash2 size={15} />
+                      Eliminar producto
+                    </button>
+                  </>
+                )}
+              </div>
             )}
+          </div>
+        </div>
+      </header>
 
-            {currentTab === "variants" && (
-                <ProductVariantsSection
-                    isCreating={isCreating}
-                    isSaving={isSaving}
-                    variants={variants}
-                    variantDraft={variantDraft}
-                    editingVariantId={editingVariantId}
-                    onVariantChange={onVariantChange}
-                    onVariantOptionChange={onVariantOptionChange}
-                    onEditVariant={onEditVariant}
-                    onSaveVariant={onSaveVariant}
-                    onDeleteVariant={onDeleteVariant}
-                    onCancelVariantEdit={onCancelVariantEdit}
-                />
-            )}
+      <ProductTabs
+        value={currentTab}
+        onChange={setCurrentTab}
+        hiddenTabs={{
+          media: isCreating,
+          variants: isCreating || draft.productType !== "VARIABLE",
+          options: isCreating,
+          categories: isCreating,
+          attributes: isCreating,
+          offers: isCreating,
+          related: isCreating,
+          loyalty: isCreating,
+        }}
+      />
 
-            {currentTab === "offers" && (
-                <ProductOffersSection
-                    isCreating={isCreating}
-                    isSaving={isSaving}
-                    offers={offers}
-                    variants={variants}
-                    offerDraft={offerDraft}
-                    editingOfferId={editingOfferId}
-                    onOfferChange={onOfferChange}
-                    onSaveOffer={onSaveOffer}
-                    onEditOffer={onEditOffer}
-                    onDeleteOffer={onDeleteOffer}
-                    onCancelOfferEdit={onCancelOfferEdit}
-                />
-            )}
-
-            {currentTab === "related" && (
-                <ProductRelatedSection
-                    isCreating={isCreating}
-                    isSaving={isSaving}
-                    relatedProducts={relatedProducts}
-                    availableRelatedProducts={availableRelatedProducts}
-                    relatedProductId={relatedProductId}
-                    relationType={relationType}
-                    editingRelatedId={editingRelatedId}
-                    onRelatedProductChange={onRelatedProductChange}
-                    onRelationTypeChange={onRelationTypeChange}
-                    onCreateRelatedProduct={onCreateRelatedProduct}
-                    onEditRelatedProduct={onEditRelatedProduct}
-                    onDeleteRelatedProduct={onDeleteRelatedProduct}
-                    onCancelRelatedEdit={onCancelRelatedEdit}
-                    onOpenProduct={(productId) => {
-                        setCurrentTab("general")
-                        onOpenRelatedProduct(productId)
-                    }}
-                />
-            )}
-        </section>
-    )
+      <div
+        id={`product-panel-${currentTab}`}
+        role="tabpanel"
+        aria-label={`Sección ${currentTab}`}
+        className="min-w-0"
+      >
+        {renderCurrentSection()}
+      </div>
+    </section>
+  );
 }

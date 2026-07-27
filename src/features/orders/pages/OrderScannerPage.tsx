@@ -1,3 +1,4 @@
+import axios from "axios"
 import {
     ArrowLeft,
     Camera,
@@ -15,60 +16,167 @@ import {
 import { Html5Qrcode } from "html5-qrcode"
 import { useNavigate } from "react-router"
 import {
-    addMockCustomerPoints,
-    getMockCustomerByCode,
-    getMockScannerStats,
-} from "../services/ordersMockService"
+    getCustomerByCode,
+    getLoyaltySettings,
+    getScannerStats,
+    registerPurchasePoints,
+} from "../services/ordersService"
 import type {
     LoyaltyCustomer,
+    LoyaltySettings,
     PointTransaction,
     ScannerStats,
 } from "../types/order.types"
 
 type ScannerViewMode = "scanner" | "success"
 
-const qrReaderElementId = "alquimia-order-qr-reader"
+interface ApiErrorResponse {
+    message?: string
+}
+
+const qrReaderElementId =
+    "alquimia-order-qr-reader"
 
 const initialStats: ScannerStats = {
-    scannedToday: 0,
-    pointsGivenToday: 0,
-    lastScan: "Sin escaneos",
+    scansToday: 0,
+    pointsGrantedToday: 0,
+    lastScanAt: null,
+    lastCustomerCode: null,
+    lastCustomerName: null,
+    lastPointsGranted: null,
+    lastDescription: null,
 }
 
 function getCleanCode(value: string) {
-    const code = value.trim()
-    const match = code.match(/ALQ-\d+/i)
+    const rawValue = value.trim()
 
-    return match
-        ? match[0].toUpperCase()
-        : code.toUpperCase()
+    if (!rawValue) return ""
+
+    try {
+        const parsed = JSON.parse(rawValue) as Record<string, unknown>
+        const jsonCode =
+            parsed.customerCode ??
+            parsed.code ??
+            parsed.loyaltyCode
+
+        if (typeof jsonCode === "string") {
+            return jsonCode.trim().toUpperCase()
+        }
+    } catch {
+        // El QR también puede contener texto plano o una URL.
+    }
+
+    try {
+        const url = new URL(rawValue)
+        const urlCode =
+            url.searchParams.get("customerCode") ??
+            url.searchParams.get("code") ??
+            url.searchParams.get("loyaltyCode")
+
+        if (urlCode) {
+            return urlCode.trim().toUpperCase()
+        }
+    } catch {
+        // No es una URL; se procesa como texto plano.
+    }
+
+    const matchedCode = rawValue.match(/ALQ-[A-Z0-9-]+/i)
+
+    return (matchedCode?.[0] ?? rawValue)
+        .trim()
+        .toUpperCase()
 }
 
 function getInitials(name: string) {
     return name
         .split(" ")
+        .filter(Boolean)
         .slice(0, 2)
         .map((word) => word.charAt(0))
         .join("")
         .toUpperCase()
 }
 
+function getErrorMessage(
+    error: unknown,
+    fallback: string,
+) {
+    if (axios.isAxiosError(error)) {
+        const responseData = error.response
+            ?.data as ApiErrorResponse | undefined
+
+        if (responseData?.message) {
+            return responseData.message
+        }
+    }
+
+    if (error instanceof Error && error.message) {
+        return error.message
+    }
+
+    return fallback
+}
+
+function parseAmount(value: string) {
+    return Number(value.replace(",", "."))
+}
+
+function formatAmount(value: number) {
+    return value.toLocaleString("es-BO", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })
+}
+
+function formatPoints(value: number) {
+    return value.toLocaleString("es-BO", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+    })
+}
+
+function formatDateTime(value?: string | null) {
+    if (!value) {
+        return "Sin registros"
+    }
+
+    const date = new Date(value)
+
+    if (Number.isNaN(date.getTime())) {
+        return value
+    }
+
+    return new Intl.DateTimeFormat("es-BO", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+    }).format(date)
+}
+
 export function OrderScannerPage() {
     const navigate = useNavigate()
 
-    const scannerRef = useRef<Html5Qrcode | null>(null)
+    const scannerRef = useRef<Html5Qrcode | null>(
+        null,
+    )
+
     const cameraActiveRef = useRef(false)
-    const isScanningRef = useRef(false)
+    const cameraStartingRef = useRef(false)
+    const scanProcessingRef = useRef(false)
     const isMountedRef = useRef(true)
 
-    const [code, setCode] = useState("ALQ-004829")
-    const [amount, setAmount] = useState(50)
+    const [code, setCode] = useState("")
+    const [amount, setAmount] = useState("50")
 
     const [customer, setCustomer] =
         useState<LoyaltyCustomer | null>(null)
 
     const [transaction, setTransaction] =
         useState<PointTransaction | null>(null)
+
+    const [settings, setSettings] =
+        useState<LoyaltySettings | null>(null)
 
     const [stats, setStats] =
         useState<ScannerStats>(initialStats)
@@ -79,21 +187,61 @@ export function OrderScannerPage() {
     const [isCameraActive, setIsCameraActive] =
         useState(false)
 
-    const [isLoading, setIsLoading] = useState(false)
-    const [error, setError] = useState("")
+    const [isCameraStarting, setIsCameraStarting] =
+        useState(false)
+
+    const [isSearching, setIsSearching] =
+        useState(false)
+
+    const [isSubmitting, setIsSubmitting] =
+        useState(false)
+
+    const [cameraError, setCameraError] =
+        useState("")
+
+    const [formError, setFormError] = useState("")
+    const [statsError, setStatsError] =
+        useState("")
+
+    const amountValue = parseAmount(amount)
+
+    const estimatedPoints =
+        settings &&
+        Number.isFinite(amountValue) &&
+        amountValue > 0
+            ? amountValue *
+              settings.purchasePointsPerCurrencyUnit
+            : null
 
     const loadStats = useCallback(async () => {
         try {
-            const response = await getMockScannerStats()
+            setStatsError("")
+
+            const response = await getScannerStats()
 
             if (isMountedRef.current) {
                 setStats(response)
             }
         } catch {
             if (isMountedRef.current) {
-                setError(
-                    "No se pudieron cargar las estadísticas del escáner.",
+                setStatsError(
+                    "No se pudo cargar el resumen diario.",
                 )
+            }
+        }
+    }, [])
+
+    const loadSettings = useCallback(async () => {
+        try {
+            const response =
+                await getLoyaltySettings()
+
+            if (isMountedRef.current) {
+                setSettings(response)
+            }
+        } catch {
+            if (isMountedRef.current) {
+                setSettings(null)
             }
         }
     }, [])
@@ -101,19 +249,28 @@ export function OrderScannerPage() {
     const stopScanner = useCallback(async () => {
         const scanner = scannerRef.current
 
+        scannerRef.current = null
+        cameraActiveRef.current = false
+
         if (!scanner) {
+            if (isMountedRef.current) {
+                setIsCameraActive(false)
+            }
+
             return
         }
 
-        scannerRef.current = null
-        isScanningRef.current = false
-
-        if (cameraActiveRef.current) {
-            await scanner.stop().catch(() => undefined)
+        try {
+            await scanner.stop()
+        } catch {
+            // La cámara puede estar detenida.
         }
 
-        scanner.clear()
-        cameraActiveRef.current = false
+        try {
+            scanner.clear()
+        } catch {
+            // El lector puede haber sido limpiado.
+        }
 
         if (isMountedRef.current) {
             setIsCameraActive(false)
@@ -125,34 +282,37 @@ export function OrderScannerPage() {
 
         if (!cleanCode) {
             setCustomer(null)
-            setError("Ingresa el código del cliente.")
+            setFormError(
+                "Ingresa el código del cliente.",
+            )
             return
         }
 
-        setIsLoading(true)
-        setError("")
+        setIsSearching(true)
+        setFormError("")
 
         try {
             const response =
-                await getMockCustomerByCode(cleanCode)
+                await getCustomerByCode(cleanCode)
 
-            if (!response) {
-                setCustomer(null)
-                setError(
-                    "No se encontró un cliente con ese código.",
-                )
-                return
-            }
-
-            setCode(cleanCode)
+            setCode(response.customerCode)
             setCustomer(response)
-        } catch {
+
+            if (!response.isActive) {
+                setFormError(
+                    "La cuenta del cliente está inactiva y no puede recibir puntos.",
+                )
+            }
+        } catch (error) {
             setCustomer(null)
-            setError(
-                "Ocurrió un problema al buscar el cliente.",
+            setFormError(
+                getErrorMessage(
+                    error,
+                    "No se encontró un cliente con ese código.",
+                ),
             )
         } finally {
-            setIsLoading(false)
+            setIsSearching(false)
         }
     }
 
@@ -161,34 +321,63 @@ export function OrderScannerPage() {
     }
 
     async function handleScan(value: string) {
-        if (isScanningRef.current) {
+        if (scanProcessingRef.current) {
             return
         }
 
-        isScanningRef.current = true
+        scanProcessingRef.current = true
 
-        const cleanCode = getCleanCode(value)
+        try {
+            const cleanCode = getCleanCode(value)
 
-        setCode(cleanCode)
-        await stopScanner()
-        await findCustomer(cleanCode)
+            setCode(cleanCode)
+            await stopScanner()
+            await findCustomer(cleanCode)
+        } finally {
+            scanProcessingRef.current = false
+        }
     }
 
     async function startScanner() {
         if (!window.isSecureContext) {
-            setError(
+            setCameraError(
                 "La cámara funciona en localhost o en producción con HTTPS.",
             )
             return
         }
 
-        if (scannerRef.current) {
+        if (
+            scannerRef.current ||
+            cameraStartingRef.current
+        ) {
             return
         }
 
-        setError("")
+        setCameraError("")
+        cameraStartingRef.current = true
+        setIsCameraStarting(true)
 
         try {
+            const cameras =
+                await Html5Qrcode.getCameras()
+
+            if (!cameras.length) {
+                throw new Error(
+                    "No se encontró una cámara disponible.",
+                )
+            }
+
+            if (!isMountedRef.current) {
+                return
+            }
+
+            const preferredCamera =
+                cameras.find((camera) =>
+                    /back|rear|environment|trasera/i.test(
+                        camera.label,
+                    ),
+                ) ?? cameras[0]
+
             const scanner = new Html5Qrcode(
                 qrReaderElementId,
             )
@@ -196,9 +385,7 @@ export function OrderScannerPage() {
             scannerRef.current = scanner
 
             await scanner.start(
-                {
-                    facingMode: "environment",
-                },
+                preferredCamera.id,
                 {
                     fps: 10,
                     qrbox: {
@@ -213,80 +400,155 @@ export function OrderScannerPage() {
             )
 
             cameraActiveRef.current = true
-            setIsCameraActive(true)
-        } catch {
+
+            if (isMountedRef.current) {
+                setIsCameraActive(true)
+            }
+        } catch (error) {
+            const scanner = scannerRef.current
+
             scannerRef.current = null
             cameraActiveRef.current = false
-            setIsCameraActive(false)
-            setError(
-                "No se pudo activar la cámara. Revisa los permisos del navegador.",
-            )
+
+            if (scanner) {
+                try {
+                    scanner.clear()
+                } catch {
+                    // El lector no llegó a iniciarse.
+                }
+            }
+
+            if (isMountedRef.current) {
+                setIsCameraActive(false)
+                setCameraError(
+                    getErrorMessage(
+                        error,
+                        "No se pudo activar la cámara. Revisa los permisos del navegador.",
+                    ),
+                )
+            }
+        } finally {
+            cameraStartingRef.current = false
+
+            if (isMountedRef.current) {
+                setIsCameraStarting(false)
+            }
         }
+    }
+
+    function changeAmount(difference: number) {
+        const currentAmount = Number.isFinite(
+            amountValue,
+        )
+            ? amountValue
+            : 0
+
+        const nextAmount = Math.max(
+            0,
+            Math.round(
+                (currentAmount + difference) * 100,
+            ) / 100,
+        )
+
+        setAmount(String(nextAmount))
+        setFormError("")
     }
 
     async function handleAddPoints() {
         if (!customer) {
-            setError(
+            setFormError(
                 "Primero busca o escanea un cliente.",
             )
             return
         }
 
-        if (!Number.isInteger(amount) || amount <= 0) {
-            setError(
-                "El monto debe ser un número entero mayor a cero.",
+        if (!customer.isActive) {
+            setFormError(
+                "La cuenta del cliente está inactiva y no puede recibir puntos.",
             )
             return
         }
 
-        setIsLoading(true)
-        setError("")
+        if (
+            !Number.isFinite(amountValue) ||
+            amountValue <= 0
+        ) {
+            setFormError(
+                "Ingresa un monto mayor a cero.",
+            )
+            return
+        }
+
+        setIsSubmitting(true)
+        setFormError("")
 
         try {
             const response =
-                await addMockCustomerPoints(
-                    customer.id,
-                    amount,
-                )
+                await registerPurchasePoints({
+                    customerCode:
+                        customer.customerCode,
+                    purchaseAmount: amountValue,
+                })
 
-            if (!response) {
-                setError(
-                    "No se pudieron agregar los puntos.",
-                )
-                return
+            let updatedCustomer: LoyaltyCustomer = {
+                ...customer,
+                availablePoints:
+                    response.availablePointsAfter,
+                lifetimePoints:
+                    response.lifetimePointsAfter,
+                tierCode: response.tierCodeAfter,
+                tierName:
+                    response.tierCodeAfter ||
+                    customer.tierName,
             }
 
-            setCustomer(response.customer)
+            try {
+                updatedCustomer =
+                    await getCustomerByCode(
+                        response.customerCode,
+                    )
+            } catch {
+                // La transacción ya fue registrada.
+            }
+
+            setCustomer(updatedCustomer)
             setTransaction(response)
             setViewMode("success")
+
             await loadStats()
-        } catch {
-            setError(
-                "Ocurrió un problema al registrar los puntos.",
+        } catch (error) {
+            setFormError(
+                getErrorMessage(
+                    error,
+                    "Ocurrió un problema al registrar los puntos.",
+                ),
             )
         } finally {
-            setIsLoading(false)
+            setIsSubmitting(false)
         }
     }
 
     function handleNewScan() {
-        setCode("ALQ-004829")
-        setAmount(50)
+        setCode("")
+        setAmount("50")
         setCustomer(null)
         setTransaction(null)
-        setError("")
+        setFormError("")
+        setCameraError("")
         setViewMode("scanner")
     }
 
     useEffect(() => {
         isMountedRef.current = true
+
         void loadStats()
+        void loadSettings()
 
         return () => {
             isMountedRef.current = false
             void stopScanner()
         }
-    }, [loadStats, stopScanner])
+    }, [loadSettings, loadStats, stopScanner])
 
     if (
         viewMode === "success" &&
@@ -294,7 +556,7 @@ export function OrderScannerPage() {
         transaction
     ) {
         return (
-            <section className="space-y-6">
+            <section className="flex min-h-[calc(100vh-2rem)] flex-col gap-6">
                 <ScannerHeader
                     onBack={() =>
                         navigate("/app/orders")
@@ -311,8 +573,8 @@ export function OrderScannerPage() {
                             </h2>
 
                             <p className="mt-2 max-w-xs text-sm leading-6">
-                                La cuenta del cliente se actualizó
-                                correctamente.
+                                La cuenta del cliente se
+                                actualizó correctamente.
                             </p>
                         </div>
 
@@ -320,7 +582,9 @@ export function OrderScannerPage() {
                             <button
                                 type="button"
                                 onClick={() =>
-                                    navigate("/app/orders")
+                                    navigate(
+                                        "/app/orders",
+                                    )
                                 }
                                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-4 text-sm font-medium text-alquimia-white transition hover:bg-alquimia-black/90"
                             >
@@ -344,13 +608,16 @@ export function OrderScannerPage() {
                     />
                 </div>
 
-                <ScannerFooter stats={stats} />
+                <ScannerFooter
+                    stats={stats}
+                    error={statsError}
+                />
             </section>
         )
     }
 
     return (
-        <section className="space-y-6">
+        <section className="flex min-h-[calc(100vh-2rem)] flex-col gap-6">
             <ScannerHeader
                 onBack={() => navigate("/app/orders")}
             />
@@ -363,9 +630,11 @@ export function OrderScannerPage() {
 
                     <div className="mt-2 flex items-center gap-2">
                         <span className="text-sm text-alquimia-black">
-                            {isCameraActive
-                                ? "Activa"
-                                : "Inactiva"}
+                            {isCameraStarting
+                                ? "Iniciando"
+                                : isCameraActive
+                                  ? "Activa"
+                                  : "Inactiva"}
                         </span>
 
                         <span
@@ -377,22 +646,32 @@ export function OrderScannerPage() {
                         />
                     </div>
 
-                    <div className="mt-5 overflow-hidden rounded-xl bg-alquimia-black">
+                    <div className="relative mt-5 min-h-[352px] overflow-hidden rounded-xl bg-alquimia-black">
                         <div
                             id={qrReaderElementId}
-                            className="flex min-h-[352px] items-center justify-center text-alquimia-white"
-                        >
-                            {!isCameraActive ? (
+                            className="min-h-[352px] w-full"
+                        />
+
+                        {!isCameraActive ? (
+                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                                 <div className="flex h-40 w-52 items-center justify-center border-2 border-dashed border-alquimia-white/40 text-xs text-alquimia-white/70">
-                                    Cámara detenida
+                                    {isCameraStarting
+                                        ? "Iniciando cámara..."
+                                        : "Cámara detenida"}
                                 </div>
-                            ) : null}
-                        </div>
+                            </div>
+                        ) : null}
                     </div>
 
                     <p className="mt-4 text-center text-xs text-alquimia-gray">
                         Apunta al código QR del cliente
                     </p>
+
+                    {cameraError ? (
+                        <p className="mt-3 text-center text-sm text-alquimia-danger">
+                            {cameraError}
+                        </p>
+                    ) : null}
 
                     <div className="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
                         <button
@@ -400,11 +679,17 @@ export function OrderScannerPage() {
                             onClick={() =>
                                 void startScanner()
                             }
-                            disabled={isCameraActive}
+                            disabled={
+                                isCameraActive ||
+                                isCameraStarting
+                            }
                             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-4 text-sm font-medium text-alquimia-white transition hover:bg-alquimia-black/90 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <Camera className="h-4 w-4" />
-                            Activar cámara
+
+                            {isCameraStarting
+                                ? "Iniciando..."
+                                : "Activar cámara"}
                         </button>
 
                         <button
@@ -427,8 +712,8 @@ export function OrderScannerPage() {
                     </h2>
 
                     <p className="mt-1 text-sm text-alquimia-gray">
-                        Si el QR no escanea, ingresa el código
-                        del cliente.
+                        Si el QR no escanea, ingresa el
+                        código del cliente.
                     </p>
 
                     <div className="mt-5 flex flex-col gap-3 sm:flex-row">
@@ -440,11 +725,21 @@ export function OrderScannerPage() {
                             <input
                                 value={code}
                                 onChange={(event) => {
-                                    setCode(event.target.value)
+                                    setCode(
+                                        event.target.value,
+                                    )
                                     setCustomer(null)
-                                    setError("")
+                                    setFormError("")
                                 }}
-                                placeholder="ALQ-004829"
+                                onKeyDown={(event) => {
+                                    if (
+                                        event.key === "Enter"
+                                    ) {
+                                        event.preventDefault()
+                                        void handleSearch()
+                                    }
+                                }}
+                                placeholder="ALQ-000001"
                                 className="h-11 w-full rounded-xl border border-alquimia-border bg-alquimia-white px-4 text-sm text-alquimia-black outline-none transition placeholder:text-alquimia-gray focus:border-alquimia-gold"
                             />
                         </label>
@@ -454,18 +749,18 @@ export function OrderScannerPage() {
                             onClick={() =>
                                 void handleSearch()
                             }
-                            disabled={isLoading}
+                            disabled={isSearching}
                             className="h-11 rounded-xl bg-alquimia-black px-5 text-sm font-medium text-alquimia-white transition hover:bg-alquimia-black/90 disabled:cursor-not-allowed disabled:opacity-60 sm:mt-6"
                         >
-                            {isLoading
+                            {isSearching
                                 ? "Buscando..."
                                 : "Buscar"}
                         </button>
                     </div>
 
-                    {error ? (
+                    {formError ? (
                         <p className="mt-3 text-sm text-alquimia-danger">
-                            {error}
+                            {formError}
                         </p>
                     ) : null}
 
@@ -480,39 +775,43 @@ export function OrderScannerPage() {
                             Monto de la compra
                         </p>
 
-                        <div className="flex h-12 items-center justify-between rounded-xl bg-alquimia-soft px-2">
+                        <div className="flex min-h-12 items-center justify-between rounded-xl bg-alquimia-soft px-2">
                             <button
                                 type="button"
                                 onClick={() =>
-                                    setAmount(
-                                        (currentAmount) =>
-                                            Math.max(
-                                                0,
-                                                currentAmount - 10,
-                                            ),
-                                    )
+                                    changeAmount(-10)
                                 }
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border border-alquimia-border bg-alquimia-white text-alquimia-black transition hover:border-alquimia-gold"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-alquimia-border bg-alquimia-white text-alquimia-black transition hover:border-alquimia-gold"
                             >
                                 <Minus className="h-4 w-4" />
                             </button>
 
-                            <strong className="text-lg font-semibold text-alquimia-black">
-                                Bs.{" "}
-                                {amount.toLocaleString(
-                                    "es-BO",
-                                )}
-                            </strong>
+                            <label className="flex min-w-0 flex-1 items-center justify-center gap-2 px-3">
+                                <span className="text-lg font-semibold text-alquimia-black">
+                                    Bs.
+                                </span>
+
+                                <input
+                                    value={amount}
+                                    onChange={(event) => {
+                                        setAmount(
+                                            event.target
+                                                .value,
+                                        )
+                                        setFormError("")
+                                    }}
+                                    inputMode="decimal"
+                                    aria-label="Monto de la compra"
+                                    className="h-10 w-28 bg-transparent text-center text-lg font-semibold text-alquimia-black outline-none"
+                                />
+                            </label>
 
                             <button
                                 type="button"
                                 onClick={() =>
-                                    setAmount(
-                                        (currentAmount) =>
-                                            currentAmount + 10,
-                                    )
+                                    changeAmount(10)
                                 }
-                                className="flex h-9 w-9 items-center justify-center rounded-lg border border-alquimia-border bg-alquimia-white text-alquimia-black transition hover:border-alquimia-gold"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-alquimia-border bg-alquimia-white text-alquimia-black transition hover:border-alquimia-gold"
                             >
                                 <Plus className="h-4 w-4" />
                             </button>
@@ -523,41 +822,48 @@ export function OrderScannerPage() {
                                 Acceso rápido:
                             </span>
 
-                            {[25, 50, 100].map((value) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    onClick={() =>
-                                        setAmount(value)
-                                    }
-                                    className="h-7 rounded-full border border-alquimia-border px-3 text-xs text-alquimia-black transition hover:border-alquimia-gold"
-                                >
-                                    Bs. {value}
-                                </button>
-                            ))}
+                            {[25, 50, 100].map(
+                                (value) => (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        onClick={() => {
+                                            setAmount(
+                                                String(
+                                                    value,
+                                                ),
+                                            )
+                                            setFormError(
+                                                "",
+                                            )
+                                        }}
+                                        className="h-7 rounded-full border border-alquimia-border px-3 text-xs text-alquimia-black transition hover:border-alquimia-gold"
+                                    >
+                                        Bs. {value}
+                                    </button>
+                                ),
+                            )}
                         </div>
 
                         <div className="mt-5 rounded-xl border border-alquimia-border p-4">
                             <div className="flex items-center justify-between gap-4">
                                 <span className="text-sm text-alquimia-gray">
-                                    Puntos que recibirá
+                                    Puntos estimados
                                 </span>
 
                                 <strong className="text-lg font-semibold text-alquimia-black">
-                                    {Math.max(
-                                        0,
-                                        Math.trunc(amount),
-                                    ).toLocaleString(
-                                        "es-BO",
-                                    )}{" "}
-                                    pts
+                                    {estimatedPoints !== null
+                                        ? `${formatPoints(
+                                              estimatedPoints,
+                                          )} pts`
+                                        : "Por calcular"}
                                 </strong>
                             </div>
 
                             <p className="mt-2 text-xs text-alquimia-gray">
-                                Conversión utilizada en esta
-                                maquetación: Bs. 1 equivale a 1
-                                punto.
+                                {settings
+                                    ? settings.purchasePointsDescription
+                                    : "La cantidad final será calculada por el servidor."}
                             </p>
                         </div>
 
@@ -567,11 +873,17 @@ export function OrderScannerPage() {
                                 void handleAddPoints()
                             }
                             disabled={
-                                isLoading || !customer
+                                isSubmitting ||
+                                !customer ||
+                                !customer.isActive ||
+                                !Number.isFinite(
+                                    amountValue,
+                                ) ||
+                                amountValue <= 0
                             }
                             className="mt-5 h-11 rounded-xl bg-alquimia-black px-5 text-sm font-medium text-alquimia-white transition hover:bg-alquimia-black/90 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            {isLoading
+                            {isSubmitting
                                 ? "Registrando..."
                                 : "Agregar puntos"}
                         </button>
@@ -579,7 +891,10 @@ export function OrderScannerPage() {
                 </section>
             </div>
 
-            <ScannerFooter stats={stats} />
+            <ScannerFooter
+                stats={stats}
+                error={statsError}
+            />
         </section>
     )
 }
@@ -631,27 +946,36 @@ function CustomerCard({
             <div className="flex flex-col gap-4 rounded-xl bg-alquimia-soft p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#514744] text-sm font-semibold text-alquimia-white">
-                        {getInitials(customer.name)}
+                        {getInitials(customer.fullName)}
                     </div>
 
                     <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-alquimia-black">
-                            {customer.name}
+                            {customer.fullName}
                         </p>
 
                         <p className="mt-1 text-xs text-alquimia-gray">
-                            {customer.code}
+                            {customer.customerCode}
                         </p>
 
-                        <span className="mt-2 inline-flex rounded-full bg-alquimia-white px-3 py-1 text-xs text-alquimia-gray">
-                            {customer.tier}
-                        </span>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            <span className="inline-flex rounded-full bg-alquimia-white px-3 py-1 text-xs text-alquimia-gray">
+                                {customer.tierName ||
+                                    customer.tierCode}
+                            </span>
+
+                            {!customer.isActive ? (
+                                <span className="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs text-red-700">
+                                    Inactivo
+                                </span>
+                            ) : null}
+                        </div>
                     </div>
                 </div>
 
                 <div className="text-left sm:text-right">
                     <strong className="block text-2xl font-semibold text-alquimia-black">
-                        {customer.points.toLocaleString(
+                        {customer.availablePoints.toLocaleString(
                             "es-BO",
                         )}
                     </strong>
@@ -680,71 +1004,102 @@ function TransactionSummary({
 
             <CustomerCard customer={customer} />
 
-            <div className="mt-6">
-                <p className="mb-2 text-sm font-medium text-alquimia-black">
-                    Puntos
-                </p>
+            <div className="mt-6 overflow-hidden rounded-xl border border-alquimia-border">
+                <div className="flex justify-between border-b border-alquimia-border px-4 py-3 text-sm">
+                    <span className="text-alquimia-gray">
+                        Monto de compra
+                    </span>
 
-                <div className="overflow-hidden rounded-xl border border-alquimia-border">
-                    <div className="flex justify-between border-b border-alquimia-border px-4 py-3 text-sm">
-                        <span className="text-alquimia-gray">
-                            Puntos anteriores
-                        </span>
+                    <span className="text-alquimia-black">
+                        Bs.{" "}
+                        {formatAmount(
+                            transaction.purchaseAmount,
+                        )}
+                    </span>
+                </div>
 
-                        <span className="text-alquimia-black">
-                            {transaction.previousPoints.toLocaleString(
-                                "es-BO",
-                            )}{" "}
-                            pts
-                        </span>
-                    </div>
+                <div className="flex justify-between border-b border-alquimia-border px-4 py-3 text-sm">
+                    <span className="text-alquimia-gray">
+                        Puntos anteriores
+                    </span>
 
-                    <div className="flex justify-between border-b border-alquimia-border px-4 py-3 text-sm">
-                        <span className="text-alquimia-gray">
-                            Puntos agregados
-                        </span>
+                    <span className="text-alquimia-black">
+                        {transaction.availablePointsBefore.toLocaleString(
+                            "es-BO",
+                        )}{" "}
+                        pts
+                    </span>
+                </div>
 
-                        <span className="font-medium text-alquimia-success">
-                            +{" "}
-                            {transaction.addedPoints.toLocaleString(
-                                "es-BO",
-                            )}{" "}
-                            pts
-                        </span>
-                    </div>
+                <div className="flex justify-between border-b border-alquimia-border px-4 py-3 text-sm">
+                    <span className="text-alquimia-gray">
+                        Puntos agregados
+                    </span>
 
-                    <div className="flex justify-between bg-alquimia-soft px-4 py-3 text-sm">
-                        <span className="font-medium text-alquimia-black">
-                            Nuevo saldo
-                        </span>
+                    <span className="font-medium text-alquimia-success">
+                        +{" "}
+                        {transaction.pointsGranted.toLocaleString(
+                            "es-BO",
+                        )}{" "}
+                        pts
+                    </span>
+                </div>
 
-                        <span className="font-semibold text-alquimia-success">
-                            {transaction.newPoints.toLocaleString(
-                                "es-BO",
-                            )}{" "}
-                            pts
-                        </span>
-                    </div>
+                <div className="flex justify-between border-b border-alquimia-border px-4 py-3 text-sm">
+                    <span className="text-alquimia-gray">
+                        Nivel después de la compra
+                    </span>
+
+                    <span className="font-medium text-alquimia-black">
+                        {transaction.tierCodeAfter}
+                    </span>
+                </div>
+
+                <div className="flex justify-between bg-alquimia-soft px-4 py-3 text-sm">
+                    <span className="font-medium text-alquimia-black">
+                        Nuevo saldo
+                    </span>
+
+                    <span className="font-semibold text-alquimia-success">
+                        {transaction.availablePointsAfter.toLocaleString(
+                            "es-BO",
+                        )}{" "}
+                        pts
+                    </span>
                 </div>
             </div>
+
+            <p className="mt-3 text-xs text-alquimia-gray">
+                Registrado el{" "}
+                {formatDateTime(transaction.occurredAt)}
+            </p>
         </section>
     )
 }
 
 function ScannerFooter({
     stats,
+    error,
 }: {
     stats: ScannerStats
+    error: string
 }) {
+    const lastCustomer =
+        stats.lastCustomerName ||
+        stats.lastCustomerCode ||
+        "Sin registros"
+
     return (
-        <footer className="grid overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white sm:grid-cols-3">
+        <footer className="mt-auto grid overflow-hidden border border-alquimia-border bg-alquimia-white sm:grid-cols-3">
             <div className="border-b border-alquimia-border px-4 py-3 text-center sm:border-b-0 sm:border-r">
                 <p className="text-[11px] text-alquimia-gray">
-                    Escaneados hoy
+                    Registros de hoy
                 </p>
 
                 <strong className="text-sm font-semibold text-alquimia-black">
-                    {stats.scannedToday} clientes
+                    {error
+                        ? "No disponible"
+                        : `${stats.scansToday} clientes`}
                 </strong>
             </div>
 
@@ -754,21 +1109,34 @@ function ScannerFooter({
                 </p>
 
                 <strong className="text-sm font-semibold text-alquimia-black">
-                    {stats.pointsGivenToday.toLocaleString(
-                        "es-BO",
-                    )}{" "}
-                    pts
+                    {error
+                        ? "No disponible"
+                        : `${stats.pointsGrantedToday.toLocaleString(
+                              "es-BO",
+                          )} pts`}
                 </strong>
             </div>
 
             <div className="px-4 py-3 text-center">
                 <p className="text-[11px] text-alquimia-gray">
-                    Último escaneo
+                    Último registro
                 </p>
 
-                <strong className="text-sm font-semibold text-alquimia-black">
-                    {stats.lastScan}
+                <strong className="block text-sm font-semibold text-alquimia-black">
+                    {error ? "No disponible" : lastCustomer}
                 </strong>
+
+                {!error && stats.lastScanAt ? (
+                    <span className="mt-1 block text-[11px] text-alquimia-gray">
+                        {formatDateTime(
+                            stats.lastScanAt,
+                        )}
+
+                        {stats.lastPointsGranted != null
+                            ? ` · +${stats.lastPointsGranted} pts`
+                            : ""}
+                    </span>
+                ) : null}
             </div>
         </footer>
     )

@@ -1,71 +1,122 @@
-export type UsersTab = "users" | "persons"
+export interface CmsAssignedRole {
+    id: string
+    code: string
+    name: string
+    description: string
+    isSystem: boolean
+}
 
-export type UserFilter = "active" | "inactive" | "all"
+export interface CmsAccessUser {
+    id: string
+    personId: string
+    username: string
+    firstName: string
+    lastName: string
+    email: string
+    phone: string
+    isActive: boolean
+    isVerified: boolean
+    lastLogin: string
+    roles: CmsAssignedRole[]
+    createdAt: string
+    updatedAt: string
+}
+
+export interface CmsRoleOption extends CmsAssignedRole {}
+
+export interface UserFormValues {
+    firstName: string
+    lastName: string
+    email: string
+    phone: string
+    username: string
+    password: string
+    isActive: boolean
+    roleIds: string[]
+}
+
+export interface UsersFilters {
+    search: string
+    isActive: "all" | "true" | "false"
+}
+
+export interface UsersQueryParams {
+    search?: string
+    isActive?: boolean
+    page?: number
+    size?: number
+    sortBy?: string
+    sortDir?: "asc" | "desc"
+}
+
+export interface UsersPageData {
+    items: CmsAccessUser[]
+    page: number
+    size: number
+    totalElements: number
+    totalPages: number
+    first: boolean
+    last: boolean
+}
 
 export interface ApiResponse<T> {
-    success: boolean
+    success?: boolean
     code?: string
     message?: string
     data: T
     timestamp?: string
 }
 
-export type ApiMaybeResponse<T> = ApiResponse<T> | T
+export interface ApiPage<T> {
+    items?: T[] | null
+    page?: number | null
+    size?: number | null
+    totalElements?: number | null
+    totalPages?: number | null
+    first?: boolean | null
+    last?: boolean | null
+}
 
-export interface ApiIamUser {
-    id?: string
-    personId?: string
-    username?: string
-    isActive?: boolean
-    isVerified?: boolean
+export interface ApiCmsAssignedRole {
+    id?: string | null
+    code?: string | null
+    name?: string | null
+    description?: string | null
+    isSystem?: boolean | null
+}
+
+export interface ApiCmsAccessUser {
+    id?: string | null
+    personId?: string | null
+    username?: string | null
+    firstName?: string | null
+    lastName?: string | null
+    email?: string | null
+    phone?: string | null
+    isActive?: boolean | null
+    isVerified?: boolean | null
     lastLogin?: string | null
+    roles?: ApiCmsAssignedRole[] | null
     createdAt?: string | null
-    createdBy?: string | null
+    updatedAt?: string | null
 }
 
-export interface ApiIamPerson {
-    id?: string
-    firstName?: string
-    lastName?: string
-    email?: string
-    phone?: string
-    birthDate?: string | null
-    createdAt?: string | null
-    createdBy?: string | null
+export interface ApiCmsRole {
+    id?: string | null
+    code?: string | null
+    name?: string | null
+    description?: string | null
+    isSystem?: boolean | null
 }
 
-export interface IamUser {
-    id: string
-    personId: string
-    username: string
-    isActive: boolean
-    isVerified: boolean
-    lastLogin: string
-    createdAt: string
-    createdBy: string
+export interface ApiCmsUserRolesResponse {
+    userId?: string | null
+    username?: string | null
+    email?: string | null
+    roles?: ApiCmsAssignedRole[] | null
 }
 
-export interface IamPerson {
-    id: string
-    firstName: string
-    lastName: string
-    email: string
-    phone: string
-    birthDate: string
-    createdAt: string
-    createdBy: string
-}
-
-export interface UserFormValues {
-    personId: string
-    username: string
-    password: string
-}
-
-export interface PersonFormValues {
-    firstName: string
-    lastName: string
-    email: string
-    phone: string
-    birthDate: string
+export interface NoticeMessage {
+    type: "success" | "error"
+    message: string
 }

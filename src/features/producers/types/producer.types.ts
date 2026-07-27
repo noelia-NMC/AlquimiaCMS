@@ -2,8 +2,6 @@ export type ProducerLanguage = "es" | "en"
 
 export type ProducerStatus = "draft" | "published"
 
-export type ProducerMediaType = "IMAGE" | "VIDEO"
-
 export interface ProducerLocalizedField {
     es: string
     en: string
@@ -13,7 +11,6 @@ export interface ProducerImage {
     id?: string
     mediaAssetId?: string
     file?: File
-    mediaType?: ProducerMediaType
     name: string
     dimensions: string
     size: string
@@ -32,15 +29,13 @@ export interface ProducerRecord {
     department: ProducerLocalizedField
     city: ProducerLocalizedField
     country: ProducerLocalizedField
-    altitudeMeters: string
-    latitude: string
-    longitude: string
+    websiteUrl: string
+    instagramUrl: string
     displayOrder: string
     isActive: boolean
     status: ProducerStatus
     mainImage: ProducerImage | null
     bannerImage: ProducerImage | null
-    storyVideo: ProducerImage | null
     createdAt: string
     updatedAt: string
 }
@@ -56,13 +51,11 @@ export interface ProducerPayload {
     department: ProducerLocalizedField
     city: ProducerLocalizedField
     country: ProducerLocalizedField
-    altitudeMeters: string
-    latitude: string
-    longitude: string
+    websiteUrl: string
+    instagramUrl: string
     displayOrder: string
     isActive: boolean
     status: ProducerStatus
     mainImage: ProducerImage | null
     bannerImage: ProducerImage | null
-    storyVideo: ProducerImage | null
 }

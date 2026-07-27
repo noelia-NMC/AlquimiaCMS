@@ -1,8 +1,10 @@
-import { Eye, QrCode } from "lucide-react"
+import axios from "axios"
+import { Eye, QrCode, RefreshCw } from "lucide-react"
 import {
     useCallback,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from "react"
 import { useNavigate } from "react-router"
@@ -10,13 +12,16 @@ import { OrderDenyModal } from "../components/OrderDenyModal"
 import { OrderDetailModal } from "../components/OrderDetailModal"
 import { OrderMessageModal } from "../components/OrderMessageModal"
 import {
-    denyMockOrder,
-    getMockOrders,
-    updateMockOrderStatus,
-} from "../services/ordersMockService"
+    cancelOrder,
+    getOrderById,
+    getOrders,
+    getOrderStatusHistory,
+    updateOrder,
+} from "../services/ordersService"
 import type {
     OrderRecord,
     OrderStatus,
+    OrderStatusHistoryRecord,
 } from "../types/order.types"
 
 type OrdersView = "active" | "history"
@@ -28,6 +33,22 @@ interface MessageState {
     message: string
 }
 
+interface OrderColumn {
+    status: Extract<
+        OrderStatus,
+        "RECEIVED" | "ACCEPTED" | "IN_PREPARATION" | "READY_FOR_PICKUP"
+    >
+    title: string
+    titleClassName: string
+    countClassName: string
+    actionLabel: string
+    actionClassName: string
+}
+
+interface ApiErrorResponse {
+    message?: string
+}
+
 const initialMessageState: MessageState = {
     isOpen: false,
     type: "success",
@@ -35,143 +56,272 @@ const initialMessageState: MessageState = {
     message: "",
 }
 
-const columns: Array<{
-    status: OrderStatus
-    title: string
-    color: string
-    countClassName: string
-    action: string
-    actionClassName: string
-    nextStatus: OrderStatus
-}> = [
+const initialStatusTotals: Record<OrderStatus, number> = {
+    RECEIVED: 0,
+    ACCEPTED: 0,
+    IN_PREPARATION: 0,
+    READY_FOR_PICKUP: 0,
+    COMPLETED: 0,
+    CANCELLED: 0,
+}
+
+const orderStatuses: OrderStatus[] = [
+    "RECEIVED",
+    "ACCEPTED",
+    "IN_PREPARATION",
+    "READY_FOR_PICKUP",
+    "COMPLETED",
+    "CANCELLED",
+]
+
+const columns: OrderColumn[] = [
     {
-        status: "new",
+        status: "RECEIVED",
         title: "Nuevos",
-        color: "text-[#A02B86]",
+        titleClassName: "text-[#A02B86]",
         countClassName: "bg-[#A02B86]",
-        action: "Aceptar",
-        actionClassName:
-            "bg-[#A02B86] hover:bg-[#8D2576]",
-        nextStatus: "accepted",
+        actionLabel: "Aceptar",
+        actionClassName: "bg-[#A02B86] hover:bg-[#8D2576]",
     },
     {
-        status: "accepted",
+        status: "ACCEPTED",
         title: "Aceptados",
-        color: "text-[#E8A300]",
-        countClassName: "bg-[#E8A300]",
-        action: "Iniciar preparación",
-        actionClassName:
-            "bg-[#E8A300] hover:bg-[#D19500]",
-        nextStatus: "preparing",
+        titleClassName: "text-amber-600",
+        countClassName: "bg-amber-500",
+        actionLabel: "Iniciar preparación",
+        actionClassName: "bg-amber-500 hover:bg-amber-600",
     },
     {
-        status: "preparing",
+        status: "IN_PREPARATION",
         title: "En preparación",
-        color: "text-alquimia-blue",
+        titleClassName: "text-alquimia-blue",
         countClassName: "bg-alquimia-blue",
-        action: "Marcar como listo",
-        actionClassName:
-            "bg-alquimia-blue hover:bg-alquimia-blue/90",
-        nextStatus: "ready",
+        actionLabel: "Marcar como listo",
+        actionClassName: "bg-alquimia-blue hover:bg-alquimia-blue/90",
     },
     {
-        status: "ready",
+        status: "READY_FOR_PICKUP",
         title: "Listos",
-        color: "text-alquimia-success",
+        titleClassName: "text-alquimia-success",
         countClassName: "bg-alquimia-success",
-        action: "Marcar como entregado",
-        actionClassName:
-            "bg-alquimia-success hover:bg-alquimia-success/90",
-        nextStatus: "delivered",
+        actionLabel: "Marcar como entregado",
+        actionClassName: "bg-alquimia-success hover:bg-alquimia-success/90",
     },
 ]
 
 const historyStatusLabel = {
-    delivered: "Entregado",
-    denied: "Denegado",
+    COMPLETED: "Entregado",
+    CANCELLED: "Cancelado",
 }
 
 const historyStatusClassName = {
-    delivered: "bg-emerald-100 text-emerald-700",
-    denied: "bg-red-100 text-red-700",
+    COMPLETED: "bg-emerald-100 text-emerald-700",
+    CANCELLED: "bg-red-100 text-red-700",
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+    if (axios.isAxiosError(error)) {
+        const data = error.response?.data as ApiErrorResponse | undefined
+        if (data?.message) return data.message
+    }
+
+    if (error instanceof Error && error.message) {
+        return error.message
+    }
+
+    return fallback
+}
+
+function formatTime(value?: string | null) {
+    if (!value) return "Lo antes posible"
+
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return value
+
+    return new Intl.DateTimeFormat("es-BO", {
+        hour: "2-digit",
+        minute: "2-digit",
+    }).format(date)
+}
+
+function formatTimeAgo(value?: string | null) {
+    if (!value) return ""
+
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return ""
+
+    const difference = Date.now() - date.getTime()
+    const minutes = Math.floor(difference / 60000)
+
+    if (minutes < 1) return "ahora"
+    if (minutes < 60) return `hace ${minutes} min`
+
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return `hace ${hours} h`
+
+    const days = Math.floor(hours / 24)
+    return `hace ${days} ${days === 1 ? "día" : "días"}`
+}
+
+function formatAmount(value: number, currencyCode = "BOB") {
+    const formattedValue = value.toLocaleString("es-BO", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })
+
+    return currencyCode === "BOB"
+        ? `Bs. ${formattedValue}`
+        : `${currencyCode} ${formattedValue}`
+}
+
+function getEstimatedReadyAt(minutes = 15) {
+    return new Date(Date.now() + minutes * 60_000).toISOString()
 }
 
 export function OrdersManagementPage() {
     const navigate = useNavigate()
+    const detailRequestRef = useRef(0)
 
     const [orders, setOrders] = useState<OrderRecord[]>([])
-    const [activeView, setActiveView] =
-        useState<OrdersView>("active")
-
-    const [selectedOrder, setSelectedOrder] =
-        useState<OrderRecord | null>(null)
-
-    const [orderToDeny, setOrderToDeny] =
-        useState<OrderRecord | null>(null)
-
+    const [statusTotals, setStatusTotals] = useState<Record<OrderStatus, number>>(
+        initialStatusTotals,
+    )
+    const [activeView, setActiveView] = useState<OrdersView>("active")
+    const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
+    const [selectedOrder, setSelectedOrder] = useState<OrderRecord | null>(null)
+    const [selectedHistory, setSelectedHistory] = useState<
+        OrderStatusHistoryRecord[]
+    >([])
+    const [orderToDeny, setOrderToDeny] = useState<OrderRecord | null>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [isRefreshing, setIsRefreshing] = useState(false)
+    const [isDetailLoading, setIsDetailLoading] = useState(false)
+    const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
+    const [loadError, setLoadError] = useState("")
+    const [detailError, setDetailError] = useState("")
+    const [messageState, setMessageState] = useState<MessageState>(
+        initialMessageState,
+    )
 
-    const [messageState, setMessageState] =
-        useState<MessageState>(initialMessageState)
-
-    const loadOrders = useCallback(async () => {
+    const loadOrders = useCallback(async (silent = false) => {
         try {
-            setIsLoading(true)
+            if (silent) setIsRefreshing(true)
+            else setIsLoading(true)
 
-            const response = await getMockOrders()
-            setOrders(response)
-        } catch {
-            setMessageState({
-                isOpen: true,
-                type: "error",
-                title: "No se pudieron cargar los pedidos",
-                message:
-                    "Ocurrió un problema al obtener la información.",
+            setLoadError("")
+
+            const responses = await Promise.all(
+                orderStatuses.map((status) =>
+                    getOrders({
+                        status,
+                        page: 0,
+                        size: 100,
+                        sortBy: "orderedAt",
+                        sortDir: "desc",
+                    }),
+                ),
+            )
+
+            const nextTotals: Record<OrderStatus, number> = {
+                ...initialStatusTotals,
+            }
+
+            responses.forEach((response, index) => {
+                nextTotals[orderStatuses[index]] = response.totalElements
             })
+
+            setOrders(responses.flatMap((response) => response.items))
+            setStatusTotals(nextTotals)
+        } catch (error) {
+            if (!silent) {
+                setOrders([])
+                setStatusTotals(initialStatusTotals)
+            }
+
+            setLoadError(
+                getErrorMessage(
+                    error,
+                    "No se pudieron cargar los pedidos. Revisa tu conexión e inténtalo nuevamente.",
+                ),
+            )
         } finally {
             setIsLoading(false)
+            setIsRefreshing(false)
         }
     }, [])
 
     useEffect(() => {
-        loadOrders()
+        void loadOrders()
+
+        const intervalId = window.setInterval(() => {
+            void loadOrders(true)
+        }, 30_000)
+
+        return () => window.clearInterval(intervalId)
     }, [loadOrders])
 
     const activeOrders = useMemo(
         () =>
             orders.filter(
                 (order) =>
-                    order.status !== "delivered" &&
-                    order.status !== "denied",
+                    order.status === "RECEIVED" ||
+                    order.status === "ACCEPTED" ||
+                    order.status === "IN_PREPARATION" ||
+                    order.status === "READY_FOR_PICKUP",
             ),
         [orders],
     )
 
     const historyOrders = useMemo(
         () =>
-            orders.filter(
-                (order) =>
-                    order.status === "delivered" ||
-                    order.status === "denied",
-            ),
-        [orders],
-    )
-
-    const ordersTotal = useMemo(
-        () =>
             orders
-                .filter((order) => order.status !== "denied")
-                .reduce(
-                    (total, order) => total + order.total,
-                    0,
+                .filter(
+                    (order) =>
+                        order.status === "COMPLETED" ||
+                        order.status === "CANCELLED",
+                )
+                .sort(
+                    (a, b) =>
+                        new Date(b.orderedAt).getTime() -
+                        new Date(a.orderedAt).getTime(),
                 ),
         [orders],
     )
 
-    function getOrdersByStatus(status: OrderStatus) {
-        return activeOrders.filter(
-            (order) => order.status === status,
-        )
+    const activeOrdersTotal =
+        statusTotals.RECEIVED +
+        statusTotals.ACCEPTED +
+        statusTotals.IN_PREPARATION +
+        statusTotals.READY_FOR_PICKUP
+
+    const historyOrdersTotal =
+        statusTotals.COMPLETED + statusTotals.CANCELLED
+
+    function getOrdersByStatus(status: OrderColumn["status"]) {
+        return activeOrders.filter((order) => order.status === status)
+    }
+
+    function replaceUpdatedOrder(
+        previousStatus: OrderStatus,
+        updatedOrder: OrderRecord,
+    ) {
+        setOrders((currentOrders) => [
+            updatedOrder,
+            ...currentOrders.filter((order) => order.id !== updatedOrder.id),
+        ])
+
+        setStatusTotals((currentTotals) => {
+            if (previousStatus === updatedOrder.status) return currentTotals
+
+            return {
+                ...currentTotals,
+                [previousStatus]: Math.max(
+                    0,
+                    currentTotals[previousStatus] - 1,
+                ),
+                [updatedOrder.status]: currentTotals[updatedOrder.status] + 1,
+            }
+        })
     }
 
     const closeMessage = useCallback(() => {
@@ -179,272 +329,383 @@ export function OrdersManagementPage() {
     }, [])
 
     const closeDetail = useCallback(() => {
+        detailRequestRef.current += 1
+        setSelectedOrderId(null)
         setSelectedOrder(null)
+        setSelectedHistory([])
+        setDetailError("")
+        setIsDetailLoading(false)
     }, [])
 
     const closeDenyModal = useCallback(() => {
-        setOrderToDeny(null)
+        if (!updatingOrderId) setOrderToDeny(null)
+    }, [updatingOrderId])
+
+    const loadOrderDetail = useCallback(async (orderId: string) => {
+        const requestId = detailRequestRef.current + 1
+        detailRequestRef.current = requestId
+
+        setSelectedOrderId(orderId)
+        setSelectedOrder(null)
+        setSelectedHistory([])
+        setDetailError("")
+        setIsDetailLoading(true)
+
+        try {
+            const [orderResponse, historyResponse] = await Promise.all([
+                getOrderById(orderId),
+                getOrderStatusHistory(orderId),
+            ])
+
+            if (detailRequestRef.current !== requestId) return
+
+            setSelectedOrder(orderResponse)
+            setSelectedHistory(historyResponse)
+        } catch (error) {
+            if (detailRequestRef.current !== requestId) return
+
+            setDetailError(
+                getErrorMessage(
+                    error,
+                    "No se pudo obtener el detalle del pedido.",
+                ),
+            )
+        } finally {
+            if (detailRequestRef.current === requestId) {
+                setIsDetailLoading(false)
+            }
+        }
     }, [])
 
-    async function handleStatusChange(
-        orderId: string,
-        status: OrderStatus,
-    ) {
+    async function handleStatusChange(order: OrderRecord) {
+        if (updatingOrderId) return
+
         try {
-            const response =
-                await updateMockOrderStatus(orderId, status)
+            setUpdatingOrderId(order.id)
 
-            setOrders(response)
+            let response: OrderRecord
+            let successMessage: string
 
-            const message =
-                status === "delivered"
-                    ? "El pedido se marcó como entregado."
-                    : "El pedido avanzó al siguiente estado."
+            if (order.status === "RECEIVED") {
+                response = await updateOrder(order.id, {
+                    status: "ACCEPTED",
+                    paymentStatus: order.paymentStatus,
+                    estimatedReadyAt: null,
+                    internalNotes: "Pedido aceptado desde el CMS.",
+                    cancellationReason: null,
+                })
+                successMessage = "El pedido fue aceptado."
+            } else if (order.status === "ACCEPTED") {
+                response = await updateOrder(order.id, {
+                    status: "IN_PREPARATION",
+                    paymentStatus: order.paymentStatus,
+                    estimatedReadyAt: getEstimatedReadyAt(15),
+                    internalNotes: "Preparación iniciada desde el CMS.",
+                    cancellationReason: null,
+                })
+                successMessage = "El pedido pasó a preparación."
+            } else if (order.status === "IN_PREPARATION") {
+                response = await updateOrder(order.id, {
+                    status: "READY_FOR_PICKUP",
+                    paymentStatus: order.paymentStatus,
+                    estimatedReadyAt: order.estimatedReadyAt ?? null,
+                    internalNotes: "Pedido listo para ser recogido o entregado.",
+                    cancellationReason: null,
+                })
+                successMessage = "El pedido fue marcado como listo."
+            } else {
+                response = await updateOrder(order.id, {
+                    status: "COMPLETED",
+                    paymentStatus: "PAID",
+                    estimatedReadyAt: null,
+                    internalNotes: "Pago validado y pedido entregado.",
+                    cancellationReason: null,
+                })
+                successMessage =
+                    "El pedido fue entregado y el pago quedó registrado."
+            }
+
+            replaceUpdatedOrder(order.status, response)
 
             setMessageState({
                 isOpen: true,
                 type: "success",
                 title: "Estado actualizado",
-                message,
+                message: successMessage,
             })
-        } catch {
+        } catch (error) {
             setMessageState({
                 isOpen: true,
                 type: "error",
                 title: "No se pudo actualizar",
-                message:
+                message: getErrorMessage(
+                    error,
                     "Ocurrió un problema al cambiar el estado del pedido.",
+                ),
             })
+        } finally {
+            setUpdatingOrderId(null)
         }
     }
 
     async function handleDeny(reason: string) {
-        if (!orderToDeny) return
+        if (!orderToDeny || updatingOrderId) return
 
         try {
-            const response = await denyMockOrder(
-                orderToDeny.id,
-                reason,
-            )
+            setUpdatingOrderId(orderToDeny.id)
+            const response = await cancelOrder(orderToDeny.id, reason)
 
-            setOrders(response)
-            closeDenyModal()
+            replaceUpdatedOrder(orderToDeny.status, response)
+            setOrderToDeny(null)
 
             setMessageState({
                 isOpen: true,
                 type: "success",
-                title: "Pedido denegado",
+                title: "Pedido cancelado",
                 message:
                     "El pedido se trasladó al historial con el motivo registrado.",
             })
-        } catch {
-            closeDenyModal()
-
+        } catch (error) {
             setMessageState({
                 isOpen: true,
                 type: "error",
-                title: "No se pudo denegar",
-                message:
-                    "Ocurrió un problema al rechazar el pedido.",
+                title: "No se pudo cancelar",
+                message: getErrorMessage(
+                    error,
+                    "Ocurrió un problema al cancelar el pedido.",
+                ),
             })
+
+            throw error
+        } finally {
+            setUpdatingOrderId(null)
         }
     }
 
     return (
-        <section className="space-y-6">
-            <header className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <section className="space-y-5">
+            <header className="flex flex-col gap-4 border-b border-alquimia-border pb-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                    <p className="text-sm text-alquimia-gray">
-                        Alquimia CMS
-                    </p>
-
-                    <h1 className="mt-2 text-3xl font-semibold tracking-tight text-alquimia-black">
+                    <h1 className="text-3xl font-semibold tracking-tight text-alquimia-black">
                         Pedidos
                     </h1>
-
-                    <p className="mt-2 text-sm text-alquimia-gray">
-                        Gestiona pedidos realizados desde la aplicación.
+                    <p className="mt-1 text-sm text-alquimia-gray">
+                        Gestiona el flujo real de órdenes nuevas, aceptadas, en preparación y listas.
                     </p>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={() =>
-                        navigate("/app/orders/scanner")
-                    }
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-5 text-sm font-medium text-alquimia-white transition hover:bg-alquimia-black/90"
-                >
-                    <QrCode className="h-4 w-4" />
-                    Escanear QR
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => void loadOrders(true)}
+                        disabled={isRefreshing}
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-alquimia-border bg-alquimia-white px-4 text-sm font-medium text-alquimia-black transition hover:bg-alquimia-soft disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                        <RefreshCw
+                            className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`}
+                        />
+                        Actualizar
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => navigate("/app/orders/scanner")}
+                        className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-alquimia-black px-4 text-sm font-medium text-alquimia-white transition hover:bg-alquimia-black/90"
+                    >
+                        <QrCode className="h-4 w-4" />
+                        Escanear QR
+                    </button>
+                </div>
             </header>
 
             <nav className="flex gap-2 border-b border-alquimia-border">
                 <button
                     type="button"
                     onClick={() => setActiveView("active")}
-                    className={`h-12 border-b-2 px-4 text-sm transition ${
+                    className={`h-11 border-b-2 px-3 text-sm transition ${
                         activeView === "active"
                             ? "border-alquimia-black text-alquimia-black"
                             : "border-transparent text-alquimia-gray hover:text-alquimia-black"
                     }`}
                 >
-                    Pedidos activos ({activeOrders.length})
+                    Pedidos activos ({activeOrdersTotal})
                 </button>
 
                 <button
                     type="button"
                     onClick={() => setActiveView("history")}
-                    className={`h-12 border-b-2 px-4 text-sm transition ${
+                    className={`h-11 border-b-2 px-3 text-sm transition ${
                         activeView === "history"
                             ? "border-alquimia-black text-alquimia-black"
                             : "border-transparent text-alquimia-gray hover:text-alquimia-black"
                     }`}
                 >
-                    Historial ({historyOrders.length})
+                    Historial ({historyOrdersTotal})
                 </button>
             </nav>
 
-            {activeView === "active" ? (
-                <div className="grid min-h-[560px] overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white xl:grid-cols-4">
+            {loadError ? (
+                <section className="rounded-xl border border-alquimia-danger/30 bg-red-50 p-5">
+                    <p className="text-sm text-alquimia-danger">{loadError}</p>
+                    <button
+                        type="button"
+                        onClick={() => void loadOrders()}
+                        className="mt-4 h-10 rounded-lg bg-alquimia-black px-4 text-sm font-medium text-alquimia-white"
+                    >
+                        Reintentar
+                    </button>
+                </section>
+            ) : activeView === "active" ? (
+                <div className="grid min-h-[560px] overflow-hidden rounded-xl border border-alquimia-border bg-alquimia-white xl:grid-cols-4">
                     {columns.map((column) => {
-                        const columnOrders =
-                            getOrdersByStatus(column.status)
+                        const columnOrders = getOrdersByStatus(column.status)
 
                         return (
                             <section
                                 key={column.status}
-                                className="border-b border-alquimia-border p-4 last:border-b-0 xl:border-b-0 xl:border-r xl:last:border-r-0"
+                                className="border-b border-alquimia-border p-3 last:border-b-0 xl:border-b-0 xl:border-r xl:last:border-r-0"
                             >
-                                <div className="mb-4 flex items-center gap-2">
+                                <div className="mb-3 flex items-center gap-2">
                                     <h2
-                                        className={`text-base font-semibold ${column.color}`}
+                                        className={`text-base font-semibold ${column.titleClassName}`}
                                     >
                                         {column.title}
                                     </h2>
-
                                     <span
-                                        className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold text-alquimia-white ${column.countClassName}`}
+                                        className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold text-white ${column.countClassName}`}
                                     >
-                                        {columnOrders.length}
+                                        {statusTotals[column.status]}
                                     </span>
                                 </div>
 
                                 {isLoading ? (
-                                    <div className="rounded-xl border border-alquimia-border p-4 text-sm text-alquimia-gray">
+                                    <div className="rounded-lg border border-alquimia-border p-4 text-sm text-alquimia-gray">
                                         Cargando pedidos...
+                                    </div>
+                                ) : columnOrders.length === 0 ? (
+                                    <div className="rounded-lg border border-dashed border-alquimia-border p-5 text-center text-sm text-alquimia-gray">
+                                        No hay pedidos en esta etapa.
                                     </div>
                                 ) : (
                                     <div className="space-y-3">
-                                        {columnOrders.map((order) => (
-                                            <article
-                                                key={order.id}
-                                                className="rounded-xl border border-alquimia-border bg-alquimia-white p-3 shadow-sm"
-                                            >
-                                                <div className="flex items-start justify-between gap-3">
-                                                    <div>
-                                                        <h3 className="text-sm font-semibold text-alquimia-black">
-                                                            {order.id}
-                                                        </h3>
+                                        {columnOrders.map((order) => {
+                                            const isUpdating =
+                                                updatingOrderId === order.id
+                                            const pickupLabel =
+                                                order.fulfillmentType === "DELIVERY"
+                                                    ? "Entrega"
+                                                    : "Recoger"
 
-                                                        <p className="mt-1 text-[11px] text-alquimia-gray">
-                                                            Recoger ·{" "}
-                                                            {order.pickupTime}
-                                                        </p>
+                                            return (
+                                                <article
+                                                    key={order.id}
+                                                    className="rounded-lg border border-alquimia-border bg-alquimia-white p-3 shadow-sm"
+                                                >
+                                                    <div className="flex items-start justify-between gap-3">
+                                                        <div>
+                                                            <h3 className="text-sm font-semibold text-alquimia-black">
+                                                                {order.orderNumber}
+                                                            </h3>
+                                                            <p className="mt-1 text-[11px] text-alquimia-gray">
+                                                                {pickupLabel} · {formatTime(order.pickupRequestedAt)}
+                                                            </p>
+                                                        </div>
+                                                        <span className="text-[11px] text-alquimia-gray">
+                                                            {formatTimeAgo(order.orderedAt)}
+                                                        </span>
                                                     </div>
 
-                                                    <span className="shrink-0 text-[10px] text-alquimia-gray">
-                                                        {order.timeAgo}
-                                                    </span>
-                                                </div>
-
-                                                <p className="mt-3 truncate text-xs text-alquimia-gray">
-                                                    {order.customerName}
-                                                </p>
-
-                                                <div className="mt-3 overflow-hidden rounded-lg border border-alquimia-border">
-                                                    {order.items.map(
-                                                        (item) => (
+                                                    <div className="mt-3 divide-y divide-alquimia-border border-y border-alquimia-border">
+                                                        {order.items.map((item) => (
                                                             <div
                                                                 key={item.id}
-                                                                className="flex items-center justify-between border-b border-alquimia-border px-2 py-1.5 text-[11px] last:border-b-0"
+                                                                className="flex items-start justify-between gap-3 py-2 text-xs"
                                                             >
-                                                                <span className="truncate pr-2 text-alquimia-black">
-                                                                    {item.name}
-                                                                </span>
-
-                                                                <span className="font-medium text-alquimia-black">
-                                                                    {
-                                                                        item.quantity
-                                                                    }
+                                                                <div>
+                                                                    <p className="font-medium text-alquimia-black">
+                                                                        {item.productName}
+                                                                    </p>
+                                                                    {item.variantName ? (
+                                                                        <p className="mt-0.5 text-[11px] text-alquimia-gray">
+                                                                            {item.variantName}
+                                                                        </p>
+                                                                    ) : null}
+                                                                    {item.selectedOptions?.length ? (
+                                                                        <p className="mt-0.5 text-[11px] text-alquimia-gray">
+                                                                            {item.selectedOptions
+                                                                                .map(
+                                                                                    (option) =>
+                                                                                        option.valueLabel ||
+                                                                                        option.label,
+                                                                                )
+                                                                                .join(" · ")}
+                                                                        </p>
+                                                                    ) : null}
+                                                                </div>
+                                                                <span className="font-semibold text-alquimia-black">
+                                                                    {item.quantity}
                                                                 </span>
                                                             </div>
-                                                        ),
-                                                    )}
-                                                </div>
-
-                                                {order.note ? (
-                                                    <div className="mt-2 rounded-lg bg-[#FBE4F5] px-2 py-1.5 text-[11px] text-alquimia-black">
-                                                        <span className="font-semibold text-[#A02B86]">
-                                                            Nota
-                                                        </span>
-
-                                                        <p className="mt-0.5 line-clamp-2">
-                                                            {order.note}
-                                                        </p>
+                                                        ))}
                                                     </div>
-                                                ) : null}
 
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setSelectedOrder(
-                                                            order,
-                                                        )
-                                                    }
-                                                    className="mt-3 inline-flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-alquimia-border text-xs font-medium text-alquimia-black transition hover:bg-alquimia-soft"
-                                                >
-                                                    <Eye className="h-3.5 w-3.5" />
-                                                    Ver detalle
-                                                </button>
+                                                    {order.customerNotes ? (
+                                                        <div className="mt-3 rounded-md bg-[#A02B86]/10 p-2.5">
+                                                            <p className="text-[10px] font-semibold uppercase tracking-wide text-[#A02B86]">
+                                                                Nota
+                                                            </p>
+                                                            <p className="mt-1 line-clamp-3 text-[11px] leading-4 text-alquimia-black">
+                                                                {order.customerNotes}
+                                                            </p>
+                                                        </div>
+                                                    ) : null}
 
-                                                <div className="mt-2 flex gap-2">
-                                                    {order.status ===
-                                                    "new" ? (
+                                                    {order.status === "IN_PREPARATION" &&
+                                                    order.estimatedReadyAt ? (
+                                                        <div className="mt-3 rounded-md bg-blue-50 px-2.5 py-2 text-[11px] text-alquimia-blue">
+                                                            Tiempo estimado: {formatTime(order.estimatedReadyAt)}
+                                                        </div>
+                                                    ) : null}
+
+                                                    <div className="mt-3 flex gap-2">
+                                                        {order.status === "RECEIVED" ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setOrderToDeny(order)}
+                                                                disabled={isUpdating}
+                                                                className="h-9 flex-1 rounded-md border border-alquimia-danger px-3 text-xs font-medium text-alquimia-danger transition hover:bg-red-50 disabled:opacity-50"
+                                                            >
+                                                                Denegar
+                                                            </button>
+                                                        ) : null}
+
                                                         <button
                                                             type="button"
                                                             onClick={() =>
-                                                                setOrderToDeny(
-                                                                    order,
-                                                                )
+                                                                void handleStatusChange(order)
                                                             }
-                                                            className="h-8 flex-1 rounded-lg border border-alquimia-danger text-xs font-medium text-alquimia-danger transition hover:bg-alquimia-danger hover:text-alquimia-white"
+                                                            disabled={isUpdating}
+                                                            className={`h-9 flex-1 rounded-md px-3 text-xs font-medium text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${column.actionClassName}`}
                                                         >
-                                                            Denegar
+                                                            {isUpdating
+                                                                ? "Guardando..."
+                                                                : column.actionLabel}
                                                         </button>
-                                                    ) : null}
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            handleStatusChange(
-                                                                order.id,
-                                                                column.nextStatus,
-                                                            )
-                                                        }
-                                                        className={`h-8 flex-1 rounded-lg px-3 text-xs font-medium text-alquimia-white transition ${column.actionClassName}`}
-                                                    >
-                                                        {column.action}
-                                                    </button>
-                                                </div>
-                                            </article>
-                                        ))}
-
-                                        {!columnOrders.length ? (
-                                            <div className="rounded-xl border border-dashed border-alquimia-border bg-alquimia-soft px-3 py-8 text-center text-sm text-alquimia-gray">
-                                                No hay pedidos en esta columna.
-                                            </div>
-                                        ) : null}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                void loadOrderDetail(order.id)
+                                                            }
+                                                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-alquimia-border text-alquimia-black transition hover:bg-alquimia-soft"
+                                                            aria-label="Ver detalle"
+                                                        >
+                                                            <Eye className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                </article>
+                                            )
+                                        })}
                                     </div>
                                 )}
                             </section>
@@ -452,139 +713,96 @@ export function OrdersManagementPage() {
                     })}
                 </div>
             ) : (
-                <section className="overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-sm">
-                    <header className="border-b border-alquimia-border p-5">
-                        <h2 className="text-xl font-semibold text-alquimia-black">
-                            Historial de pedidos
-                        </h2>
+                <section className="overflow-hidden rounded-xl border border-alquimia-border bg-alquimia-white">
+                    {isLoading ? (
+                        <div className="p-6 text-sm text-alquimia-gray">
+                            Cargando historial...
+                        </div>
+                    ) : historyOrders.length === 0 ? (
+                        <div className="p-8 text-center text-sm text-alquimia-gray">
+                            Todavía no hay pedidos entregados o cancelados.
+                        </div>
+                    ) : (
+                        <div className="divide-y divide-alquimia-border">
+                            {historyOrders.map((order) => {
+                                const historyStatus = order.status as
+                                    | "COMPLETED"
+                                    | "CANCELLED"
 
-                        <p className="mt-2 text-sm text-alquimia-gray">
-                            Pedidos entregados y denegados.
-                        </p>
-                    </header>
+                                return (
+                                    <article
+                                        key={order.id}
+                                        className="flex flex-col gap-4 p-4 transition hover:bg-alquimia-soft/60 md:flex-row md:items-center md:justify-between"
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <h3 className="font-semibold text-alquimia-black">
+                                                    {order.orderNumber}
+                                                </h3>
+                                                <span
+                                                    className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${historyStatusClassName[historyStatus]}`}
+                                                >
+                                                    {historyStatusLabel[historyStatus]}
+                                                </span>
+                                            </div>
+                                            <p className="mt-1 text-sm text-alquimia-gray">
+                                                {order.customerName} · {formatTimeAgo(
+                                                    order.completedAt ??
+                                                        order.cancelledAt ??
+                                                        order.orderedAt,
+                                                )}
+                                            </p>
+                                            {order.cancellationReason ? (
+                                                <p className="mt-1 text-xs text-alquimia-danger">
+                                                    {order.cancellationReason}
+                                                </p>
+                                            ) : null}
+                                        </div>
 
-                    <div className="divide-y divide-alquimia-border">
-                        {historyOrders.map((order) => (
-                            <article
-                                key={order.id}
-                                className="grid gap-4 p-5 md:grid-cols-[1fr_1fr_140px_120px_auto] md:items-center"
-                            >
-                                <div>
-                                    <p className="font-medium text-alquimia-black">
-                                        {order.id}
-                                    </p>
-
-                                    <p className="mt-1 text-sm text-alquimia-gray">
-                                        {order.createdAt}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <p className="text-sm text-alquimia-black">
-                                        {order.customerName}
-                                    </p>
-
-                                    <p className="mt-1 text-xs text-alquimia-gray">
-                                        {order.customerCode}
-                                    </p>
-                                </div>
-
-                                <p className="text-sm font-medium text-alquimia-black">
-                                    Bs.{" "}
-                                    {order.total.toLocaleString(
-                                        "es-BO",
-                                    )}
-                                </p>
-
-                                <span
-                                    className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
-                                        historyStatusClassName[
-                                            order.status as
-                                                | "delivered"
-                                                | "denied"
-                                        ]
-                                    }`}
-                                >
-                                    {
-                                        historyStatusLabel[
-                                            order.status as
-                                                | "delivered"
-                                                | "denied"
-                                        ]
-                                    }
-                                </span>
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setSelectedOrder(order)
-                                    }
-                                    className="inline-flex h-9 items-center justify-center gap-2 rounded-xl border border-alquimia-border px-3 text-sm text-alquimia-black transition hover:bg-alquimia-soft"
-                                >
-                                    <Eye className="h-4 w-4" />
-                                    Ver
-                                </button>
-                            </article>
-                        ))}
-                    </div>
+                                        <div className="flex items-center gap-3">
+                                            <div className="text-right">
+                                                <p className="text-sm font-semibold text-alquimia-black">
+                                                    {formatAmount(
+                                                        order.total,
+                                                        order.currencyCode,
+                                                    )}
+                                                </p>
+                                                <p className="text-xs text-alquimia-gray">
+                                                    {order.paymentStatus === "PAID"
+                                                        ? "Pago registrado"
+                                                        : "Pago pendiente"}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    void loadOrderDetail(order.id)
+                                                }
+                                                className="flex h-10 w-10 items-center justify-center rounded-lg border border-alquimia-border text-alquimia-black transition hover:bg-alquimia-soft"
+                                                aria-label="Ver detalle"
+                                            >
+                                                <Eye className="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                    </article>
+                                )
+                            })}
+                        </div>
+                    )}
                 </section>
             )}
 
-            <footer className="grid overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white sm:grid-cols-2 xl:grid-cols-5">
-                <div className="border-b border-alquimia-border px-4 py-3 text-center sm:border-r xl:border-b-0">
-                    <p className="text-[11px] text-alquimia-gray">
-                        Pedidos registrados
-                    </p>
-                    <strong className="text-sm font-semibold text-alquimia-black">
-                        {orders.length}
-                    </strong>
-                </div>
-
-                <div className="border-b border-alquimia-border px-4 py-3 text-center xl:border-b-0 xl:border-r">
-                    <p className="text-[11px] text-alquimia-gray">
-                        Tiempo promedio
-                    </p>
-                    <strong className="text-sm font-semibold text-alquimia-black">
-                        9 minutos
-                    </strong>
-                </div>
-
-                <div className="border-b border-alquimia-border px-4 py-3 text-center sm:border-r xl:border-b-0">
-                    <p className="text-[11px] text-alquimia-gray">
-                        Importe registrado
-                    </p>
-                    <strong className="text-sm font-semibold text-alquimia-black">
-                        Bs. {ordersTotal.toLocaleString("es-BO")}
-                    </strong>
-                </div>
-
-                <div className="border-b border-alquimia-border px-4 py-3 text-center xl:border-b-0 xl:border-r">
-                    <p className="text-[11px] text-alquimia-gray">
-                        Pedidos activos
-                    </p>
-                    <strong className="text-sm font-semibold text-alquimia-black">
-                        {activeOrders.length}
-                    </strong>
-                </div>
-
-                <div className="px-4 py-3 text-center">
-                    <p className="text-[11px] text-alquimia-gray">
-                        Estado de la app
-                    </p>
-
-                    <div className="flex items-center justify-center gap-2">
-                        <strong className="text-sm font-semibold text-alquimia-black">
-                            Activa
-                        </strong>
-
-                        <span className="h-2 w-2 rounded-full bg-alquimia-success" />
-                    </div>
-                </div>
-            </footer>
-
             <OrderDetailModal
-                isOpen={Boolean(selectedOrder)}
+                isOpen={Boolean(selectedOrderId)}
                 order={selectedOrder}
+                history={selectedHistory}
+                isLoading={isDetailLoading}
+                error={detailError}
+                onRetry={
+                    selectedOrderId
+                        ? () => void loadOrderDetail(selectedOrderId)
+                        : undefined
+                }
                 onClose={closeDetail}
             />
 

@@ -13,20 +13,6 @@ interface TopbarMeta {
 }
 
 function getTopbarMeta(pathname: string): TopbarMeta {
-    if (pathname.startsWith("/products/create")) {
-        return {
-            section: "Catalog",
-            title: "Create Product",
-        }
-    }
-
-    if (pathname.startsWith("/products") && pathname.includes("/edit")) {
-        return {
-            section: "Catalog",
-            title: "Edit Product",
-        }
-    }
-
     if (pathname.startsWith("/products")) {
         return {
             section: "Catalog",

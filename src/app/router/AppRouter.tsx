@@ -1,10 +1,15 @@
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router"
+import {
+    createBrowserRouter,
+    Navigate,
+    RouterProvider,
+} from "react-router"
 
 import { AuthLayout } from "../layouts/AuthLayout"
 import { DashboardLayout } from "../layouts/DashboardLayout"
 import { APP_ROUTES } from "./routes"
 
 import { GuestRoute } from "../../features/auth/components/GuestRoute"
+import { DefaultAuthorizedRoute } from "../../features/auth/components/DefaultAuthorizedRoute"
 import { ProtectedRoute } from "../../features/auth/components/ProtectedRoute"
 import { AccessDeniedPage } from "../../features/auth/pages/AccessDeniedPage"
 import { LoginPage } from "../../features/auth/pages/LoginPage"
@@ -12,12 +17,12 @@ import { LoginPage } from "../../features/auth/pages/LoginPage"
 import { DashboardPage } from "../../features/dashboard/pages/DashboardPage"
 
 import { ProductsPage } from "../../features/products/pages/ProductsPage"
-import { WebsiteProductsPage } from "../../features/products/pages/WebsiteProductsPage"
-import { ProducersPage } from "../../features/producers/pages/ProducersPage"
 import { CreateProductPage } from "../../features/products/pages/CreateProductPage"
 import { EditProductPage } from "../../features/products/pages/EditProductPage"
+import { ProducersPage } from "../../features/producers/pages/ProducersPage"
 
 import { CategoriesPage } from "../../features/categories/pages/CategoriesPage"
+import { CatalogCategoriesPage } from "../../features/categories/pages/CatalogCategoriesPage"
 import { CreateCategoryPage } from "../../features/categories/pages/CreateCategoryPage"
 import { EditCategoryPage } from "../../features/categories/pages/EditCategoryPage"
 
@@ -63,6 +68,7 @@ import {
 
 import { SettingsPage } from "../../features/settings/pages/SettingsPage"
 import { UsersPage } from "../../features/users/pages/UsersPage"
+import { RolesPage } from "../../features/roles/pages/RolesPage"
 import { TheAlchemistPage } from "../../features/the-alchemist/pages/TheAlchemistPage"
 
 const router = createBrowserRouter([
@@ -80,14 +86,6 @@ const router = createBrowserRouter([
         ],
     },
     {
-        path: APP_ROUTES.accessDenied,
-        element: (
-            <ProtectedRoute>
-                <AccessDeniedPage />
-            </ProtectedRoute>
-        ),
-    },
-    {
         path: "/",
         element: (
             <ProtectedRoute>
@@ -97,12 +95,17 @@ const router = createBrowserRouter([
         children: [
             {
                 index: true,
-                element: <Navigate to={APP_ROUTES.dashboard} replace />,
+                element: <DefaultAuthorizedRoute />,
+            },
+            {
+                path: "access-denied",
+                element: <AccessDeniedPage />,
             },
             {
                 path: "dashboard",
                 element: <DashboardPage />,
             },
+
             {
                 path: "website/information",
                 element: <WebsiteInformationPage />,
@@ -131,18 +134,34 @@ const router = createBrowserRouter([
                 path: "website/information/gallery",
                 element: <WebsiteGalleryPage />,
             },
+
             {
                 path: "website/products",
-                element: <WebsiteProductsPage />,
+                element: <CatalogCategoriesPage />,
+            },
+            {
+                path: "website/products/category/:categoryId",
+                element: <CatalogCategoriesPage />,
             },
             {
                 path: "website/products/list",
-                element: <ProductsPage />,
+                element: (
+                    <Navigate
+                        to={APP_ROUTES.websiteProducts}
+                        replace
+                    />
+                ),
             },
             {
                 path: "website/products/categories",
-                element: <CategoriesPage />,
+                element: (
+                    <Navigate
+                        to={APP_ROUTES.websiteProducts}
+                        replace
+                    />
+                ),
             },
+
             {
                 path: "website/producers",
                 element: <ProducersPage />,
@@ -155,6 +174,7 @@ const router = createBrowserRouter([
                 path: "website/courses",
                 element: <WebsiteCoursesPage />,
             },
+
             {
                 path: "pages",
                 element: <PagesPage />,
@@ -175,6 +195,7 @@ const router = createBrowserRouter([
                 path: "pages/:pageId/sections/:sectionId/content",
                 element: <SectionContentPage />,
             },
+
             {
                 path: "sections",
                 element: <SectionsPage />,
@@ -187,6 +208,7 @@ const router = createBrowserRouter([
                 path: "sections/:id/edit",
                 element: <EditSectionPage />,
             },
+
             {
                 path: "cards",
                 element: <CardsPage />,
@@ -199,10 +221,12 @@ const router = createBrowserRouter([
                 path: "cards/:id/edit",
                 element: <EditCardPage />,
             },
+
             {
                 path: "type-groups",
                 element: <TypeGroupsPage />,
             },
+
             {
                 path: "app/dashboard",
                 element: <AppDashboardPage />,
@@ -231,10 +255,12 @@ const router = createBrowserRouter([
                 path: "app/notifications",
                 element: <AppNotificationsPage />,
             },
+
             {
                 path: "the-alchemist",
                 element: <TheAlchemistPage />,
             },
+
             {
                 path: "products",
                 element: <ProductsPage />,
@@ -247,6 +273,7 @@ const router = createBrowserRouter([
                 path: "products/:id/edit",
                 element: <EditProductPage />,
             },
+
             {
                 path: "categories",
                 element: <CategoriesPage />,
@@ -259,10 +286,12 @@ const router = createBrowserRouter([
                 path: "categories/:id/edit",
                 element: <EditCategoryPage />,
             },
+
             {
                 path: "media-library",
                 element: <MediaLibraryPage />,
             },
+
             {
                 path: "website-pages",
                 element: <PagesPage />,
@@ -279,9 +308,14 @@ const router = createBrowserRouter([
                 path: "website-pages/:id/builder",
                 element: <PageBuilderPage />,
             },
+
             {
                 path: "users",
                 element: <UsersPage />,
+            },
+            {
+                path: "roles",
+                element: <RolesPage />,
             },
             {
                 path: "settings",
