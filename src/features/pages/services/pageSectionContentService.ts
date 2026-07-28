@@ -105,19 +105,23 @@ interface ApiTranslation {
     label?: string
 }
 
+const cmsHeaders = {
+    "X-User": "system",
+}
+
 function getLanguageCode(translation: ApiTranslation) {
     return String(translation.languageCode ?? translation.language ?? "").toLowerCase()
 }
 
 function createActionBody(payload: PageActionContentPayload | CreateActionPayload) {
-    return removeEmptyValues({
+    return {
         label: payload.label.trim(),
         url: payload.url.trim(),
-        actionTypeId: payload.actionTypeId,
-        linkTypeId: payload.linkTypeId,
-        linkTargetId: payload.linkTargetId,
         displayOrder: payload.displayOrder,
-    })
+        ...(payload.actionTypeId ? { actionTypeId: payload.actionTypeId } : {}),
+        ...(payload.linkTypeId ? { linkTypeId: payload.linkTypeId } : {}),
+        ...(payload.linkTargetId ? { linkTargetId: payload.linkTargetId } : {}),
+    }
 }
 
 function createOwnerParams(owner: MediaOwnerPayload) {
@@ -155,12 +159,33 @@ function createSectionBody(payload: PageSectionContentPayload) {
     }
 }
 
+function createCardBody(payload: PageCardContentPayload) {
+    const title = payload.title.trim()
+    const subtitle = payload.subtitle.trim()
+    const content = payload.content.trim()
+
+    return {
+        displayOrder: payload.displayOrder,
+        isVisible: payload.isVisible,
+        texts: {
+            default: {
+                title,
+                subtitle,
+                content,
+            },
+        },
+    }
+}
+
 export async function getPublicSectionContent(
     sectionId: string,
     page?: Pick<CmsPage, "id" | "name">,
 ): Promise<PageSection> {
     const response = await apiClient.get<ApiResponse<ApiBuilderSection>>(
-        `/api/public/sections/${sectionId}`,
+        `/api/v1/builder-site/sections/${sectionId}`,
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return mapApiSectionToPageSection(response.data.data, {
@@ -176,6 +201,9 @@ export async function updatePageSectionContent(
     const response = await apiClient.put<ApiMaybeResponse<ApiBuilderSection>>(
         `/api/v1/builder-site/sections/${section.id}`,
         createSectionBody(payload),
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return mapApiSectionToPageSection(unwrapApiData(response.data), {
@@ -190,12 +218,9 @@ export async function updatePageCardContent(
 ) {
     const response = await apiClient.put<ApiResponse<unknown>>(
         `/api/v1/builder-site/cards/${cardId}`,
+        createCardBody(payload),
         {
-            title: payload.title.trim(),
-            subtitle: payload.subtitle.trim(),
-            content: payload.content.trim(),
-            displayOrder: payload.displayOrder,
-            isVisible: payload.isVisible,
+            headers: cmsHeaders,
         },
     )
 
@@ -205,6 +230,9 @@ export async function updatePageCardContent(
 export async function getPageCardTranslations(cardId: string) {
     const response = await apiClient.get<ApiResponse<ApiTranslation[]>>(
         `/api/v1/builder-site/cards/${cardId}/translations`,
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return response.data.data ?? []
@@ -235,6 +263,9 @@ export async function upsertPageCardTranslation(
             subtitle: payload.subtitle.trim(),
             content: payload.content.trim(),
         },
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return response.data.data
@@ -252,9 +283,7 @@ export async function createPageAction(
                 sectionId: payload.sectionId,
                 cardId: payload.cardId,
             }),
-            headers: {
-                "X-User": "system",
-            },
+            headers: cmsHeaders,
         },
     )
 
@@ -277,9 +306,7 @@ export async function updatePageActionContent(
         `/api/cms/actions/${actionId}`,
         createActionBody(payload),
         {
-            headers: {
-                "X-User": "system",
-            },
+            headers: cmsHeaders,
         },
     )
 
@@ -288,15 +315,16 @@ export async function updatePageActionContent(
 
 export async function deletePageAction(actionId: string) {
     await apiClient.delete(`/api/cms/actions/${actionId}`, {
-        headers: {
-            "X-User": "system",
-        },
+        headers: cmsHeaders,
     })
 }
 
 export async function getPageActionTranslations(actionId: string) {
     const response = await apiClient.get<ApiResponse<ApiTranslation[]>>(
         `/api/cms/actions/${actionId}/translations`,
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return response.data.data ?? []
@@ -326,9 +354,7 @@ export async function upsertPageActionTranslation(
             label: payload.label.trim(),
         },
         {
-            headers: {
-                "X-User": "system",
-            },
+            headers: cmsHeaders,
         },
     )
 
@@ -349,9 +375,7 @@ export async function updatePageMediaContent(
             displayOrder: payload.displayOrder,
         }),
         {
-            headers: {
-                "X-User": "system",
-            },
+            headers: cmsHeaders,
         },
     )
 
@@ -379,8 +403,8 @@ export async function uploadPageMedia(
                 cardId: payload.cardId,
             }),
             headers: {
+                ...cmsHeaders,
                 "Content-Type": "multipart/form-data",
-                "X-User": "system",
             },
         },
     )
@@ -396,8 +420,6 @@ export async function uploadPageReplacementMedia(
 
 export async function deletePageMedia(mediaId: string) {
     await apiClient.delete(`/api/cms/images/${mediaId}`, {
-        headers: {
-            "X-User": "system",
-        },
+        headers: cmsHeaders,
     })
 }

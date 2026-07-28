@@ -32,6 +32,10 @@ interface UpdatePageSectionPayload {
     texts?: BuilderTexts
 }
 
+const cmsHeaders = {
+    "X-User": "system",
+}
+
 function createPageInfo(page: CmsPage) {
     return {
         id: page.id,
@@ -46,10 +50,6 @@ function createFallbackPageInfo(pageId: string) {
     }
 }
 
-function getTextValue(value?: string | null) {
-    return typeof value === "string" ? value.trim() : ""
-}
-
 function sortPageSections(sections: PageSection[]) {
     return [...sections].sort((firstSection, secondSection) => {
         if (firstSection.order !== secondSection.order) {
@@ -60,54 +60,96 @@ function sortPageSections(sections: PageSection[]) {
     })
 }
 
+function hasOwnValue(object: object, key: PropertyKey) {
+    return Object.prototype.hasOwnProperty.call(object, key)
+}
+
+function normalizeTextForSave(value: string | undefined) {
+    if (typeof value !== "string") {
+        return undefined
+    }
+
+    return value.trim()
+}
+
 function createPreservedTexts(
     section: PageSection,
-    title: string,
-    description: string,
     incomingTexts?: BuilderTexts,
+    rootTitle?: string,
+    rootDescription?: string,
 ): BuilderTexts {
-    return {
+    const currentTexts: BuilderTexts = {
         ...section.texts,
-        ...incomingTexts,
-        default: {
-            ...section.texts?.default,
-            ...incomingTexts?.default,
-            title,
-            description,
-        },
     }
+
+    const nextTexts: BuilderTexts = {
+        ...currentTexts,
+        ...incomingTexts,
+    }
+
+    const currentDefault = currentTexts.default ?? {}
+    const incomingDefault = incomingTexts?.default ?? {}
+
+    nextTexts.default = {
+        ...currentDefault,
+        ...incomingDefault,
+    }
+
+    if (rootTitle !== undefined) {
+        nextTexts.default.title = rootTitle
+    }
+
+    if (rootDescription !== undefined) {
+        nextTexts.default.description = rootDescription
+    }
+
+    return nextTexts
 }
 
 function createSectionUpdateBody(
     section: PageSection,
     payload: UpdatePageSectionPayload,
 ) {
-    const title =
-        getTextValue(payload.title) ||
-        getTextValue(section.title) ||
-        getTextValue(section.texts?.default?.title) ||
-        getTextValue(section.texts?.es?.title) ||
-        getTextValue(section.texts?.en?.title)
-
-    const description =
-        getTextValue(payload.description) ||
-        getTextValue(section.description) ||
-        getTextValue(section.texts?.default?.description) ||
-        getTextValue(section.texts?.es?.description) ||
-        getTextValue(section.texts?.en?.description)
-
-    return {
+    const body: Record<string, unknown> = {
         name: payload.name,
-        title,
-        description,
         displayOrder: payload.displayOrder,
         isVisible: payload.isVisible,
         typeLevel: payload.typeLevel,
-        texts: createPreservedTexts(section, title, description, payload.texts),
-        ...(payload.displayTypeId?.trim()
-            ? { displayTypeId: payload.displayTypeId.trim() }
-            : {}),
     }
+
+    if (payload.displayTypeId?.trim()) {
+        body.displayTypeId = payload.displayTypeId.trim()
+    }
+
+    const hasTitle = hasOwnValue(payload, "title")
+    const hasDescription = hasOwnValue(payload, "description")
+
+    const rootTitle = hasTitle
+        ? normalizeTextForSave(payload.title)
+        : undefined
+
+    const rootDescription = hasDescription
+        ? normalizeTextForSave(payload.description)
+        : undefined
+
+    if (hasTitle) {
+        body.title = rootTitle ?? ""
+    }
+
+    if (hasDescription) {
+        body.description = rootDescription ?? ""
+    }
+
+    if (payload.texts) {
+        body.texts = createPreservedTexts(
+            section,
+            payload.texts,
+            rootTitle,
+            rootDescription,
+        )
+    }
+
+    return body
 }
 
 export function createSectionNameFromDisplayType(displayType: CommonTypeOption) {
@@ -138,6 +180,9 @@ export function getDisplayTypeIdForSection(
 export async function getSectionsCatalog() {
     const response = await apiClient.get<ApiResponse<ApiBuilderSection[]>>(
         "/api/v1/builder-site/sections",
+        {
+            headers: cmsHeaders,
+        },
     )
 
     const sections = (response.data.data ?? []).map((section) =>
@@ -163,6 +208,9 @@ export async function createSectionForPage(
             isVisible: payload.isVisible,
             typeLevel: payload.typeLevel,
         },
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return mapApiSectionToPageSection(
@@ -180,6 +228,9 @@ export async function assignSectionToPage(
         {
             pageId,
         },
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return mapApiSectionToPageSection(
@@ -191,6 +242,9 @@ export async function assignSectionToPage(
 export async function removeSectionFromPage(sectionId: string, pageId: string) {
     await apiClient.delete(
         `/api/v1/builder-site/sections/${sectionId}/pages/${pageId}`,
+        {
+            headers: cmsHeaders,
+        },
     )
 }
 
@@ -201,6 +255,9 @@ export async function updateSection(
     const response = await apiClient.put<ApiMaybeResponse<ApiBuilderSection>>(
         `/api/v1/builder-site/sections/${section.id}`,
         createSectionUpdateBody(section, payload),
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return mapApiSectionToPageSection(unwrapApiData(response.data), {

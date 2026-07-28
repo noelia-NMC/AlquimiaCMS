@@ -15,6 +15,10 @@ interface CreateCardOptions {
     sectionId?: string
 }
 
+interface CreateCardPayloadOptions {
+    includeSpanishTexts?: boolean
+}
+
 function hasSpanishValues(values: CardFormValues) {
     return (
         values.titleEs.trim() ||
@@ -23,20 +27,35 @@ function hasSpanishValues(values: CardFormValues) {
     )
 }
 
-function createCardPayload(values: CardFormValues) {
+function createCardPayload(
+    values: CardFormValues,
+    options: CreateCardPayloadOptions = {},
+) {
+    const title = values.title.trim()
+    const subtitle = values.subtitle.trim()
+    const content = values.content.trim()
+
     const payload: Record<string, unknown> = {
-        title: values.title.trim(),
-        subtitle: values.subtitle.trim(),
-        content: values.content.trim(),
+        title,
+        subtitle,
+        content,
         displayOrder: values.displayOrder,
         isVisible: values.isVisible,
         alignment: values.alignment || null,
         color: values.color.trim() || null,
         background: values.background.trim() || null,
+        texts: {
+            default: {
+                title,
+                subtitle,
+                content,
+            },
+        },
     }
 
-    if (hasSpanishValues(values)) {
+    if (options.includeSpanishTexts) {
         payload.texts = {
+            ...(payload.texts as Record<string, unknown>),
             es: {
                 title: values.titleEs.trim(),
                 subtitle: values.subtitleEs.trim(),
@@ -46,6 +65,10 @@ function createCardPayload(values: CardFormValues) {
     }
 
     return payload
+}
+
+function getDefaultTextValue(value: string | null | undefined) {
+    return typeof value === "string" ? value : ""
 }
 
 export function createEmptyCardFormValues(): CardFormValues {
@@ -65,13 +88,24 @@ export function createEmptyCardFormValues(): CardFormValues {
 }
 
 export function mapCardToFormValues(card: BuilderCard): CardFormValues {
+    const defaultTexts = card.texts?.default
+    const hasDefaultTexts = Boolean(defaultTexts)
+
     return {
-        title: card.title,
-        subtitle: card.subtitle,
-        content: card.content,
+        title: hasDefaultTexts
+            ? getDefaultTextValue(defaultTexts?.title)
+            : card.title,
+        subtitle: hasDefaultTexts
+            ? getDefaultTextValue(defaultTexts?.subtitle)
+            : card.subtitle,
+        content: hasDefaultTexts
+            ? getDefaultTextValue(defaultTexts?.content)
+            : card.content,
+
         titleEs: card.texts?.es?.title ?? "",
         subtitleEs: card.texts?.es?.subtitle ?? "",
         contentEs: card.texts?.es?.content ?? "",
+
         displayOrder: card.displayOrder,
         isVisible: card.isVisible,
         alignment: card.alignment,
@@ -97,22 +131,11 @@ export async function getCards(): Promise<BuilderCard[]> {
 }
 
 export async function getCardById(cardId: string): Promise<BuilderCard> {
-    try {
-        const response = await apiClient.get<ApiResponse<ApiBuilderCard>>(
-            `/api/public/cards/${cardId}`,
-        )
+    const response = await apiClient.get<ApiResponse<ApiBuilderCard>>(
+        `/api/v1/builder-site/cards/${cardId}`,
+    )
 
-        return mapApiCard(response.data.data)
-    } catch {
-        const cards = await getCards()
-        const foundCard = cards.find((card) => card.id === cardId)
-
-        if (!foundCard) {
-            throw new Error("Card no encontrada.")
-        }
-
-        return foundCard
-    }
+    return mapApiCard(response.data.data)
 }
 
 export async function createCard(
@@ -125,20 +148,12 @@ export async function createCard(
 
     const response = await apiClient.post<ApiMaybeResponse<ApiBuilderCard>>(
         url,
-        createCardPayload(values),
+        createCardPayload(values, {
+            includeSpanishTexts: Boolean(hasSpanishValues(values)),
+        }),
     )
 
-    const newCard = mapApiCard(unwrapApiData(response.data))
-
-    if (hasSpanishValues(values)) {
-        await upsertCardTranslation(newCard.id, "es", {
-            title: values.titleEs,
-            subtitle: values.subtitleEs,
-            content: values.contentEs,
-        })
-    }
-
-    return newCard
+    return mapApiCard(unwrapApiData(response.data))
 }
 
 export async function updateCard(
@@ -147,20 +162,12 @@ export async function updateCard(
 ): Promise<BuilderCard> {
     const response = await apiClient.put<ApiMaybeResponse<ApiBuilderCard>>(
         `/api/v1/builder-site/cards/${cardId}`,
-        createCardPayload(values),
+        createCardPayload(values, {
+            includeSpanishTexts: true,
+        }),
     )
 
-    const updatedCard = mapApiCard(unwrapApiData(response.data))
-
-    if (hasSpanishValues(values)) {
-        await upsertCardTranslation(cardId, "es", {
-            title: values.titleEs,
-            subtitle: values.subtitleEs,
-            content: values.contentEs,
-        })
-    }
-
-    return updatedCard
+    return mapApiCard(unwrapApiData(response.data))
 }
 
 export async function deleteCard(cardId: string) {
