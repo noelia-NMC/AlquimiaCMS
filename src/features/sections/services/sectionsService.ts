@@ -34,6 +34,10 @@ interface UpdateSectionPayload {
     texts?: BuilderSectionTexts
 }
 
+const cmsHeaders = {
+    "X-User": "system",
+}
+
 function hasSpanishValues(values: SectionFormValues) {
     return values.titleEs.trim() || values.descriptionEs.trim()
 }
@@ -102,6 +106,51 @@ function createSectionTexts(
     return texts
 }
 
+function createSectionBody(payload: CreateSectionPayload | UpdateSectionPayload) {
+    const body: Record<string, unknown> = {
+        name: payload.name,
+        title: payload.title,
+        description: payload.description,
+        displayOrder: payload.displayOrder,
+        isVisible: payload.isVisible,
+        typeLevel: payload.typeLevel,
+    }
+
+    if (payload.displayTypeId?.trim()) {
+        body.displayTypeId = payload.displayTypeId.trim()
+    }
+
+    if (payload.texts) {
+        body.texts = payload.texts
+    }
+
+    return body
+}
+
+function createLangParams(lang?: string) {
+    const normalizedLang = lang?.trim().toLowerCase()
+
+    if (!normalizedLang) {
+        return {
+            lang: "es",
+        }
+    }
+
+    return {
+        lang: normalizedLang,
+    }
+}
+
+function sortSections(sections: BuilderSection[]) {
+    return [...sections].sort((firstSection, secondSection) => {
+        if (firstSection.displayOrder !== secondSection.displayOrder) {
+            return firstSection.displayOrder - secondSection.displayOrder
+        }
+
+        return firstSection.name.localeCompare(secondSection.name)
+    })
+}
+
 export function createEmptySectionFormValues(): SectionFormValues {
     return {
         name: "",
@@ -166,40 +215,12 @@ export function mapSectionToFormValues(section: BuilderSection): SectionFormValu
     }
 }
 
-function sortSections(sections: BuilderSection[]) {
-    return [...sections].sort((firstSection, secondSection) => {
-        if (firstSection.displayOrder !== secondSection.displayOrder) {
-            return firstSection.displayOrder - secondSection.displayOrder
-        }
-
-        return firstSection.name.localeCompare(secondSection.name)
-    })
-}
-
-function createSectionBody(payload: CreateSectionPayload | UpdateSectionPayload) {
-    const body: Record<string, unknown> = {
-        name: payload.name,
-        title: payload.title,
-        description: payload.description,
-        displayOrder: payload.displayOrder,
-        isVisible: payload.isVisible,
-        typeLevel: payload.typeLevel,
-    }
-
-    if (payload.displayTypeId?.trim()) {
-        body.displayTypeId = payload.displayTypeId.trim()
-    }
-
-    if (payload.texts) {
-        body.texts = payload.texts
-    }
-
-    return body
-}
-
 export async function getSections() {
     const response = await apiClient.get<ApiResponse<ApiBuilderSection[]>>(
         "/api/v1/builder-site/sections",
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return sortSections((response.data.data ?? []).map(mapApiSection))
@@ -213,19 +234,16 @@ export async function getPublicSectionById(sectionId: string) {
     return mapApiSection(response.data.data)
 }
 
-export async function getSectionById(sectionId: string) {
-    try {
-        return await getPublicSectionById(sectionId)
-    } catch {
-        const sections = await getSections()
-        const foundSection = sections.find((section) => section.id === sectionId)
+export async function getSectionById(sectionId: string, lang = "es") {
+    const response = await apiClient.get<ApiResponse<ApiBuilderSection>>(
+        `/api/v1/builder-site/sections/${sectionId}`,
+        {
+            headers: cmsHeaders,
+            params: createLangParams(lang),
+        },
+    )
 
-        if (!foundSection) {
-            throw new Error("Sección no encontrada.")
-        }
-
-        return foundSection
-    }
+    return mapApiSection(response.data.data)
 }
 
 export async function createSection(
@@ -238,6 +256,9 @@ export async function createSection(
     const response = await apiClient.post<ApiMaybeResponse<ApiBuilderSection>>(
         url,
         createSectionBody(payload),
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return mapApiSection(unwrapApiData(response.data))
@@ -250,13 +271,18 @@ export async function updateSection(
     const response = await apiClient.put<ApiMaybeResponse<ApiBuilderSection>>(
         `/api/v1/builder-site/sections/${sectionId}`,
         createSectionBody(payload),
+        {
+            headers: cmsHeaders,
+        },
     )
 
     return mapApiSection(unwrapApiData(response.data))
 }
 
 export async function deleteSection(sectionId: string) {
-    await apiClient.delete(`/api/v1/builder-site/sections/${sectionId}`)
+    await apiClient.delete(`/api/v1/builder-site/sections/${sectionId}`, {
+        headers: cmsHeaders,
+    })
 }
 
 export async function assignSectionToPage(sectionId: string, pageId: string) {
@@ -264,6 +290,9 @@ export async function assignSectionToPage(sectionId: string, pageId: string) {
         `/api/v1/builder-site/sections/${sectionId}/assign`,
         {
             pageId,
+        },
+        {
+            headers: cmsHeaders,
         },
     )
 
@@ -273,6 +302,9 @@ export async function assignSectionToPage(sectionId: string, pageId: string) {
 export async function removeSectionFromPage(sectionId: string, pageId: string) {
     await apiClient.delete(
         `/api/v1/builder-site/sections/${sectionId}/pages/${pageId}`,
+        {
+            headers: cmsHeaders,
+        },
     )
 }
 
