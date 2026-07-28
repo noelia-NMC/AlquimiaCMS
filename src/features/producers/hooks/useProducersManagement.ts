@@ -391,14 +391,18 @@ export function useProducersManagement() {
                 "BANNER_IMAGE",
             )
 
-            await refreshSelectedProducer(producerId)
             await loadProducers()
-            showNotice(
-                "success",
-                wasCreating
+
+            const successNotice: ProducerNotice = {
+                type: "success",
+                message: wasCreating
                     ? "Productor guardado como borrador. Ya puedes publicarlo."
                     : "Productor modificado correctamente.",
-            )
+            }
+
+            setViewMode("list")
+            resetWorkspace()
+            setNotice(successNotice)
         } catch (error) {
             if (producerId) {
                 try {

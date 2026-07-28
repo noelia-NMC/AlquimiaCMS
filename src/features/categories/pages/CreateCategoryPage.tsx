@@ -1,5 +1,6 @@
 import { useNavigate, useSearchParams } from "react-router"
 import { CategoriesPage } from "./CategoriesPage"
+import type { CategoryNotice } from "../hooks/useCategoriesManagement"
 
 export function CreateCategoryPage() {
     const navigate = useNavigate()
@@ -13,7 +14,12 @@ export function CreateCategoryPage() {
         <CategoriesPage
             initialMode="create"
             initialParentId={parentId}
-            onExit={() => navigate(returnTo)}
+            onExit={(notice?: CategoryNotice) =>
+                navigate(returnTo, {
+                    replace: true,
+                    state: notice ? { categoryNotice: notice } : undefined,
+                })
+            }
         />
     )
 }

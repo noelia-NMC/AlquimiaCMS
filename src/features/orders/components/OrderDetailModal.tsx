@@ -14,12 +14,14 @@ import type {
     OrderPaymentStatus,
     OrderRecord,
     OrderSource,
+    OrderStatusHistoryRecord,
     OrderStatus,
 } from "../types/order.types"
 
 interface OrderDetailModalProps {
     isOpen: boolean
     order: OrderRecord | null
+    history: OrderStatusHistoryRecord[]
     isLoading: boolean
     error: string
     onRetry?: () => void
@@ -28,6 +30,7 @@ interface OrderDetailModalProps {
 
 const statusLabel: Record<OrderStatus, string> = {
     RECEIVED: "Nuevo",
+    ACCEPTED: "Aceptado",
     IN_PREPARATION: "En preparación",
     READY_FOR_PICKUP: "Listo",
     COMPLETED: "Entregado",
@@ -36,6 +39,7 @@ const statusLabel: Record<OrderStatus, string> = {
 
 const statusClassName: Record<OrderStatus, string> = {
     RECEIVED: "bg-fuchsia-100 text-fuchsia-700",
+    ACCEPTED: "bg-amber-100 text-amber-700",
     IN_PREPARATION: "bg-blue-100 text-blue-700",
     READY_FOR_PICKUP:
         "bg-emerald-100 text-emerald-700",
@@ -136,6 +140,7 @@ function isCashPayment(
 export function OrderDetailModal({
     isOpen,
     order,
+    history,
     isLoading,
     error,
     onRetry,
@@ -669,6 +674,46 @@ export function OrderDetailModal({
                                             </div>
                                         ),
                                     )}
+                                </section>
+                            ) : null}
+
+                            {history.length > 0 ? (
+                                <section className="mt-5 rounded-xl border border-alquimia-border bg-alquimia-soft/40 p-4">
+                                    <p className="text-xs font-medium uppercase tracking-[0.16em] text-alquimia-gray">
+                                        Historial del pedido
+                                    </p>
+
+                                    <div className="mt-4 space-y-4">
+                                        {[...history]
+                                            .sort(
+                                                (first, second) =>
+                                                    new Date(first.changedAt).getTime() -
+                                                    new Date(second.changedAt).getTime(),
+                                            )
+                                            .map((entry) => (
+                                                <div
+                                                    key={entry.id}
+                                                    className="relative border-l-2 border-alquimia-gold pl-4"
+                                                >
+                                                    <span className="absolute -left-[5px] top-1 h-2 w-2 rounded-full bg-alquimia-gold" />
+                                                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                                        <p className="text-sm font-medium text-alquimia-black">
+                                                            {entry.newStatusLabel ||
+                                                                entry.newStatus ||
+                                                                "Actualización del pedido"}
+                                                        </p>
+                                                        <span className="text-xs text-alquimia-gray">
+                                                            {formatDateTime(entry.changedAt)}
+                                                        </span>
+                                                    </div>
+                                                    {entry.notes || entry.reason ? (
+                                                        <p className="mt-1 text-xs leading-5 text-alquimia-gray">
+                                                            {entry.notes || entry.reason}
+                                                        </p>
+                                                    ) : null}
+                                                </div>
+                                            ))}
+                                    </div>
                                 </section>
                             ) : null}
 

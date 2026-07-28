@@ -53,8 +53,8 @@ const initialListParams: Required<
 > = {
   page: 0,
   size: 10,
-  sortBy: "displayOrder",
-  sortDir: "asc",
+  sortBy: "createdAt",
+  sortDir: "desc",
 };
 
 function createEmptyProductPage(): CommercePage<ProductSummaryResponse> {
@@ -337,7 +337,7 @@ export function useProductsManagement({
       const firstPage = await getProducts({
         page: 0,
         size: 100,
-        sortBy: "displayOrder",
+        sortBy: "name",
         sortDir: "asc",
       });
       const items = [...firstPage.items];
@@ -346,7 +346,7 @@ export function useProductsManagement({
         const response = await getProducts({
           page,
           size: 100,
-          sortBy: "displayOrder",
+          sortBy: "name",
           sortDir: "asc",
         });
         items.push(...response.items);

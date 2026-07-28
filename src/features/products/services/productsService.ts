@@ -42,8 +42,8 @@ function createProductListParams(params: ProductListParams) {
         isFeatured: params.isFeatured,
         page: params.page ?? 0,
         size: params.size ?? 10,
-        sortBy: params.sortBy ?? "displayOrder",
-        sortDir: params.sortDir ?? "asc",
+        sortBy: params.sortBy ?? "createdAt",
+        sortDir: params.sortDir ?? "desc",
     }
 }
 

@@ -1,7 +1,6 @@
 import { useState, type SyntheticEvent } from "react"
 import { ChevronLeft, Eye, EyeOff, Lock, Mail } from "lucide-react"
 import { useNavigate } from "react-router"
-import { APP_ROUTES } from "../../../app/router/routes"
 import alquimiaLoginVideo from "../../../assets/videos/Clip 3.mp4"
 import { BrandLogo } from "../../../components/common/BrandLogo"
 import { useAuth } from "../context/AuthContext"
@@ -29,7 +28,7 @@ export function LoginForm() {
                 rememberMe,
             })
 
-            navigate(APP_ROUTES.dashboard, { replace: true })
+            navigate("/", { replace: true })
         } catch (loginError) {
             setError(loginError instanceof Error ? loginError.message : "No se pudo iniciar sesión.")
         } finally {

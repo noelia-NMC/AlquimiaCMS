@@ -65,7 +65,6 @@ const sortOptions: Array<{
   value: NonNullable<ProductListParams["sortBy"]>;
   label: string;
 }> = [
-  { value: "displayOrder", label: "Orden de visualización" },
   { value: "name", label: "Nombre" },
   { value: "regularPrice", label: "Precio" },
   { value: "inventoryQuantity", label: "Inventario" },
@@ -510,375 +509,334 @@ export function ProductsListView({ management }: ProductsListViewProps) {
         </div>
 
         {isFiltersOpen && (
-        <div
-          className={`mx-5 mb-5 mt-4 grid gap-3 rounded-xl border border-alquimia-border bg-alquimia-soft/50 p-3 sm:grid-cols-2 lg:grid-cols-3 ${
-            isCategoryContext ? "xl:grid-cols-5" : "xl:grid-cols-6"
-          }`}
-        >
-          <select
-            value={listParams.status ?? ""}
-            onChange={(event) =>
-              updateListParams({
-                status: (event.target.value || undefined) as
-                  | ProductStatus
-                  | undefined,
-              })
-            }
-            className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
-            aria-label="Filtrar por estado"
+          <div
+            className={`mx-5 mb-5 mt-4 grid gap-3 rounded-xl border border-alquimia-border bg-alquimia-soft/50 p-3 sm:grid-cols-2 lg:grid-cols-3 ${
+              isCategoryContext ? "xl:grid-cols-5" : "xl:grid-cols-6"
+            }`}
           >
-            <option value="">Todos los estados</option>
-            <option value="PUBLISHED">Publicados</option>
-            <option value="DRAFT">Borradores</option>
-            <option value="ARCHIVED">Archivados</option>
-          </select>
-
-          <select
-            value={listParams.productType ?? ""}
-            onChange={(event) =>
-              updateListParams({
-                productType: (event.target.value || undefined) as
-                  | ProductType
-                  | undefined,
-              })
-            }
-            className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
-            aria-label="Filtrar por tipo"
-          >
-            <option value="">Todos los tipos</option>
-            <option value="STANDARD">Producto simple</option>
-            <option value="VARIABLE">Con presentaciones</option>
-          </select>
-
-          {!isCategoryContext && (
             <select
-              value={listParams.primaryCategoryId ?? ""}
+              value={listParams.status ?? ""}
               onChange={(event) =>
                 updateListParams({
-                  primaryCategoryId: event.target.value || undefined,
+                  status: (event.target.value || undefined) as
+                    | ProductStatus
+                    | undefined,
                 })
               }
               className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
-              aria-label="Filtrar por categoría"
+              aria-label="Filtrar por estado"
             >
-              <option value="">Todas las categorías</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.parentName
-                    ? `${category.parentName} / ${category.name}`
-                    : category.name}
-                </option>
-              ))}
+              <option value="">Todos los estados</option>
+              <option value="PUBLISHED">Publicados</option>
+              <option value="DRAFT">Borradores</option>
+              <option value="ARCHIVED">Archivados</option>
             </select>
-          )}
 
-          <select
-            value={listParams.producerId ?? ""}
-            onChange={(event) =>
-              updateListParams({
-                producerId: event.target.value || undefined,
-              })
-            }
-            className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
-            aria-label="Filtrar por productor"
-          >
-            <option value="">Todos los productores</option>
-            {producers.map((producer) => (
-              <option key={producer.id} value={producer.id}>
-                {producer.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={
-              listParams.isFeatured === undefined
-                ? ""
-                : String(listParams.isFeatured)
-            }
-            onChange={(event) =>
-              updateListParams({
-                isFeatured:
-                  event.target.value === ""
-                    ? undefined
-                    : event.target.value === "true",
-              })
-            }
-            className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
-            aria-label="Filtrar productos destacados"
-          >
-            <option value="">Todos</option>
-            <option value="true">Solo destacados</option>
-            <option value="false">No destacados</option>
-          </select>
-
-          <div className="flex min-w-0">
             <select
-              value={listParams.sortBy ?? "displayOrder"}
+              value={listParams.productType ?? ""}
               onChange={(event) =>
                 updateListParams({
-                  sortBy: event.target.value as NonNullable<
-                    ProductListParams["sortBy"]
-                  >,
+                  productType: (event.target.value || undefined) as
+                    | ProductType
+                    | undefined,
                 })
               }
-              className="h-10 min-w-0 flex-1 rounded-l-xl border border-r-0 border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
-              aria-label="Ordenar productos"
+              className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
+              aria-label="Filtrar por tipo"
             >
-              {sortOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
+              <option value="">Todos los tipos</option>
+              <option value="STANDARD">Producto simple</option>
+              <option value="VARIABLE">Con presentaciones</option>
+            </select>
+
+            {!isCategoryContext && (
+              <select
+                value={listParams.primaryCategoryId ?? ""}
+                onChange={(event) =>
+                  updateListParams({
+                    primaryCategoryId: event.target.value || undefined,
+                  })
+                }
+                className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
+                aria-label="Filtrar por categoría"
+              >
+                <option value="">Todas las categorías</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.parentName
+                      ? `${category.parentName} / ${category.name}`
+                      : category.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <select
+              value={listParams.producerId ?? ""}
+              onChange={(event) =>
+                updateListParams({
+                  producerId: event.target.value || undefined,
+                })
+              }
+              className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
+              aria-label="Filtrar por productor"
+            >
+              <option value="">Todos los productores</option>
+              {producers.map((producer) => (
+                <option key={producer.id} value={producer.id}>
+                  {producer.name}
                 </option>
               ))}
             </select>
 
-            <button
-              type="button"
-              onClick={() =>
+            <select
+              value={
+                listParams.isFeatured === undefined
+                  ? ""
+                  : String(listParams.isFeatured)
+              }
+              onChange={(event) =>
                 updateListParams({
-                  sortDir: listParams.sortDir === "desc" ? "asc" : "desc",
+                  isFeatured:
+                    event.target.value === ""
+                      ? undefined
+                      : event.target.value === "true",
                 })
               }
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-r-xl border border-alquimia-border bg-alquimia-white text-alquimia-black transition hover:bg-alquimia-cream"
-              title={
-                listParams.sortDir === "desc"
-                  ? "Orden descendente"
-                  : "Orden ascendente"
-              }
-              aria-label="Cambiar dirección del orden"
+              className="h-10 min-w-0 rounded-xl border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
+              aria-label="Filtrar productos destacados"
             >
-              <ChevronsUpDown size={15} />
-            </button>
+              <option value="">Todos</option>
+              <option value="true">Solo destacados</option>
+              <option value="false">No destacados</option>
+            </select>
+
+            <div className="flex min-w-0">
+              <select
+                value={listParams.sortBy ?? "createdAt"}
+                onChange={(event) =>
+                  updateListParams({
+                    sortBy: event.target.value as NonNullable<
+                      ProductListParams["sortBy"]
+                    >,
+                  })
+                }
+                className="h-10 min-w-0 flex-1 rounded-l-xl border border-r-0 border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
+                aria-label="Ordenar productos"
+              >
+                {sortOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateListParams({
+                    sortDir: listParams.sortDir === "desc" ? "asc" : "desc",
+                  })
+                }
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-r-xl border border-alquimia-border bg-alquimia-white text-alquimia-black transition hover:bg-alquimia-cream"
+                title={
+                  listParams.sortDir === "desc"
+                    ? "Orden descendente"
+                    : "Orden ascendente"
+                }
+                aria-label="Cambiar dirección del orden"
+              >
+                <ChevronsUpDown size={15} />
+              </button>
+            </div>
           </div>
-        </div>
-        )}
-      </div>
-
-      <div className="space-y-3">
-        {isLoadingProducts && (
-          <div className="flex min-h-52 items-center justify-center rounded-2xl border border-alquimia-border bg-alquimia-white text-[13px] font-semibold text-alquimia-muted shadow-sm">
-            <LoaderCircle
-              size={19}
-              className="mr-2 animate-spin text-alquimia-gold"
-            />
-            Cargando productos...
-          </div>
         )}
 
-        {!isLoadingProducts && products.length > 0 && (
-          <div className="overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] border-collapse text-left">
-                <thead className="bg-alquimia-soft">
-                  <tr className="border-b border-alquimia-border text-[12px] font-bold uppercase text-alquimia-black">
-                    <th className="px-5 py-4">Producto</th>
-                    <th className="px-4 py-4">Imagen</th>
-                    <th className="px-4 py-4">Categoría</th>
-                    <th className="px-4 py-4">Precio</th>
-                    <th className="px-4 py-4">Inventario</th>
-                    <th className="px-4 py-4">Estado</th>
-                    <th className="px-5 py-4 text-right">Acciones</th>
-                  </tr>
-                </thead>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[980px] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-alquimia-border bg-alquimia-soft">
+                <th className="px-5 py-4 text-[12px] font-bold uppercase text-alquimia-black">Producto</th>
+                <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Imagen</th>
+                <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Categoría</th>
+                <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Precio</th>
+                <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Inventario</th>
+                <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Estado</th>
+                <th className="px-5 py-4 text-right text-[12px] font-bold uppercase text-alquimia-black">Acciones</th>
+              </tr>
+            </thead>
 
-                <tbody>
-                  {products.map((product) => (
-                    <tr
-                      key={product.id}
-                      className="border-b border-alquimia-border last:border-b-0 hover:bg-alquimia-soft/40"
+            <tbody>
+              {isLoadingProducts && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center text-sm font-medium text-alquimia-muted">
+                    <span className="inline-flex items-center gap-2">
+                      <LoaderCircle size={18} className="animate-spin text-alquimia-gold" />
+                      Cargando productos...
+                    </span>
+                  </td>
+                </tr>
+              )}
+
+              {!isLoadingProducts &&
+                products.map((product) => (
+                  <tr
+                    key={product.id}
+                    className="border-b border-alquimia-border transition hover:bg-alquimia-cream/40"
+                  >
+                    <td className="cursor-pointer px-5 py-4" onClick={() => openProduct(product)}>
+                      <div className="max-w-[250px] text-left">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-[14px] font-semibold text-alquimia-black">
+                            {product.name || "Producto sin nombre"}
+                          </span>
+                          {product.isFeatured && (
+                            <Star size={13} className="shrink-0 fill-alquimia-gold text-alquimia-gold" />
+                          )}
+                        </span>
+                        <span className="mt-1 block truncate text-[11px] text-alquimia-muted">
+                          {product.sku || "Código automático"} · {productTypeLabels[product.productType]}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-4">
+                      <ProductImage media={product.mainMedia} productName={product.name} onPreview={setPreviewMedia} />
+                    </td>
+
+                    <td className="max-w-[180px] px-4 py-4 text-[12px] font-medium text-alquimia-black">
+                      <span className="block truncate">{product.primaryCategoryName || "Sin categoría"}</span>
+                      {product.producerName && (
+                        <span className="mt-1 block truncate text-[11px] font-normal text-alquimia-muted">{product.producerName}</span>
+                      )}
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-4 text-[12px] font-semibold text-alquimia-black">
+                      {formatCurrency(product.regularPrice, product.currencyCode)}
+                    </td>
+
+                    <td
+                      className={`whitespace-nowrap px-4 py-4 text-[12px] font-medium ${
+                        product.trackInventory && product.inventoryQuantity <= 0 && !product.allowBackorder
+                          ? "text-red-600"
+                          : "text-alquimia-black"
+                      }`}
                     >
-                      <td className="px-5 py-4">
+                      {getInventoryLabel(product)}
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-4"><ProductStatusBadge status={product.status} /></td>
+
+                    <td className="px-5 py-4">
+                      <div className="flex items-center justify-end gap-4">
                         <button
                           type="button"
                           onClick={() => openProduct(product)}
-                          className="max-w-[250px] text-left"
+                          className="inline-flex items-center gap-1 text-[13px] font-semibold text-alquimia-black transition hover:text-alquimia-gold"
                         >
-                          <span className="flex items-center gap-2">
-                            <span className="truncate text-[14px] font-semibold text-alquimia-black transition hover:text-alquimia-gold">
-                              {product.name || "Producto sin nombre"}
-                            </span>
-                            {product.isFeatured && (
-                              <Star
-                                size={13}
-                                className="shrink-0 fill-alquimia-gold text-alquimia-gold"
-                              />
-                            )}
-                          </span>
-                          <span className="mt-1 block truncate text-[11px] text-alquimia-muted">
-                            {product.sku || "Código automático"} · {productTypeLabels[product.productType]}
-                          </span>
+                          <Edit2 size={14} />
+                          Editar
                         </button>
-                      </td>
+                        <button
+                          type="button"
+                          onClick={() => setProductToDelete(product)}
+                          className="inline-flex items-center gap-1 text-[13px] font-semibold text-alquimia-danger transition hover:text-alquimia-danger/80"
+                        >
+                          <Trash2 size={14} />
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
 
-                      <td className="px-4 py-4">
-                        <ProductImage
-                          media={product.mainMedia}
-                          productName={product.name}
-                          onPreview={setPreviewMedia}
-                        />
-                      </td>
+              {!isLoadingProducts && products.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-12 text-center">
+                    <div className="flex flex-col items-center justify-center text-center">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-alquimia-cream text-alquimia-gold">
+                        <PackageOpen size={24} />
+                      </div>
+                      <h2 className="mt-4 text-[15px] font-semibold text-alquimia-black">
+                        {hasFilters ? "No encontramos productos" : "Aún no existen productos"}
+                      </h2>
+                      <p className="mt-1 max-w-sm text-[12px] leading-5 text-alquimia-muted">
+                        {hasFilters
+                          ? "Prueba cambiando o limpiando los filtros del listado."
+                          : "Crea el primer producto para comenzar a organizar el catálogo."}
+                      </p>
+                      {hasFilters ? (
+                        <button
+                          type="button"
+                          onClick={resetFilters}
+                          className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-alquimia-border px-4 text-[12px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream"
+                        >
+                          <FilterX size={14} />
+                          Limpiar filtros
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={management.handleCreate}
+                          className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-alquimia-black px-4 text-[12px] font-semibold text-white transition hover:bg-alquimia-black/90"
+                        >
+                          <Plus size={14} />
+                          Crear producto
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
 
-                      <td className="max-w-[180px] px-4 py-4 text-[12px] font-medium text-alquimia-black">
-                        <span className="block truncate">
-                          {product.primaryCategoryName || "Sin categoría"}
-                        </span>
-                        {product.producerName && (
-                          <span className="mt-1 block truncate text-[11px] font-normal text-alquimia-muted">
-                            {product.producerName}
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4 text-[12px] font-semibold text-alquimia-black">
-                        {formatCurrency(product.regularPrice, product.currencyCode)}
-                      </td>
-
-                      <td
-                        className={`whitespace-nowrap px-4 py-4 text-[12px] font-medium ${
-                          product.trackInventory &&
-                          product.inventoryQuantity <= 0 &&
-                          !product.allowBackorder
-                            ? "text-red-600"
-                            : "text-alquimia-black"
-                        }`}
-                      >
-                        {getInventoryLabel(product)}
-                      </td>
-
-                      <td className="whitespace-nowrap px-4 py-4">
-                        <ProductStatusBadge status={product.status} />
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-3">
-                          <button
-                            type="button"
-                            onClick={() => openProduct(product)}
-                            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-alquimia-black transition hover:text-alquimia-gold"
-                          >
-                            <Edit2 size={14} />
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setProductToDelete(product)}
-                            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-red-600 transition hover:text-red-700"
-                          >
-                            <Trash2 size={14} />
-                            Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {!isLoadingProducts && products.length === 0 && (
-          <div className="flex min-h-60 flex-col items-center justify-center rounded-2xl border border-dashed border-alquimia-border bg-alquimia-white px-5 text-center shadow-sm">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-alquimia-cream text-alquimia-gold">
-              <PackageOpen size={24} />
-            </div>
-
-            <h2 className="mt-4 text-[15px] font-semibold text-alquimia-black">
-              {hasFilters
-                ? "No encontramos productos"
-                : "Aún no existen productos"}
-            </h2>
-
-            <p className="mt-1 max-w-sm text-[12px] leading-5 text-alquimia-muted">
-              {hasFilters
-                ? "Prueba cambiando o limpiando los filtros del listado."
-                : "Crea el primer producto para comenzar a organizar el catálogo."}
+        {!isLoadingProducts && products.length > 0 && (
+          <div className="flex flex-col gap-4 border-t border-alquimia-border px-5 py-4 text-[13px] font-semibold text-alquimia-black lg:flex-row lg:items-center lg:justify-between">
+            <p>
+              Mostrando {firstVisible} a {lastVisible} de {productPage.totalElements} productos
             </p>
 
-            {hasFilters ? (
+            <div className="flex items-center justify-center">
+              <select
+                value={pageSize}
+                onChange={(event) => updateListParams({ size: Number(event.target.value) })}
+                disabled={isLoadingProducts}
+                className="h-11 rounded-full border border-alquimia-gold/40 bg-alquimia-white px-5 text-[13px] font-semibold outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                aria-label="Productos por página"
+              >
+                {pageSizeOptions.map((option) => (
+                  <option key={option} value={option}>Mostrar {option} resultados</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-end gap-5">
               <button
                 type="button"
-                onClick={resetFilters}
-                className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg border border-alquimia-border px-4 text-[12px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream"
+                onClick={() => updateListParams({ page: currentPage - 1 })}
+                disabled={productPage.first || isLoadingProducts}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Página anterior"
               >
-                <FilterX size={14} />
-                Limpiar filtros
+                <ChevronLeft size={18} />
               </button>
-            ) : (
+              <span>Página {currentPage + 1} de {Math.max(productPage.totalPages, 1)}</span>
               <button
                 type="button"
-                onClick={management.handleCreate}
-                className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-alquimia-black px-4 text-[12px] font-semibold text-white transition hover:bg-alquimia-black/90"
+                onClick={() => updateListParams({ page: currentPage + 1 })}
+                disabled={productPage.last || isLoadingProducts}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Página siguiente"
               >
-                <Plus size={14} />
-                Crear producto
+                <ChevronRight size={18} />
               </button>
-            )}
+            </div>
           </div>
         )}
       </div>
 
-      {!isLoadingProducts && productPage.totalElements > 0 && (
-        <footer className="flex flex-col gap-4 rounded-2xl border border-alquimia-border bg-alquimia-white px-4 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <p className="text-[12px] font-semibold text-alquimia-muted">
-            Mostrando{" "}
-            <span className="text-alquimia-black">
-              {firstVisible}–{lastVisible}
-            </span>{" "}
-            de{" "}
-            <span className="text-alquimia-black">
-              {productPage.totalElements}
-            </span>{" "}
-            productos
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-            <select
-              value={pageSize}
-              onChange={(event) =>
-                updateListParams({
-                  size: Number(event.target.value),
-                })
-              }
-              className="h-9 rounded-lg border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold"
-              aria-label="Productos por página"
-            >
-              {pageSizeOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option} por página
-                </option>
-              ))}
-            </select>
-
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => updateListParams({ page: currentPage - 1 })}
-                disabled={productPage.first}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-alquimia-border text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Página anterior"
-              >
-                <ChevronLeft size={16} />
-              </button>
-
-              <span className="min-w-24 text-center text-[12px] font-semibold text-alquimia-black">
-                Página {currentPage + 1} de{" "}
-                {Math.max(productPage.totalPages, 1)}
-              </span>
-
-              <button
-                type="button"
-                onClick={() => updateListParams({ page: currentPage + 1 })}
-                disabled={productPage.last}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-alquimia-border text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-40"
-                aria-label="Página siguiente"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-        </footer>
-      )}
     </section>
   );
-}
+}     

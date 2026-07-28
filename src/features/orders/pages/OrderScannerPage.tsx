@@ -556,7 +556,7 @@ export function OrderScannerPage() {
         transaction
     ) {
         return (
-            <section className="space-y-6">
+            <section className="flex min-h-[calc(100vh-2rem)] flex-col gap-6">
                 <ScannerHeader
                     onBack={() =>
                         navigate("/app/orders")
@@ -617,7 +617,7 @@ export function OrderScannerPage() {
     }
 
     return (
-        <section className="space-y-6">
+        <section className="flex min-h-[calc(100vh-2rem)] flex-col gap-6">
             <ScannerHeader
                 onBack={() => navigate("/app/orders")}
             />
@@ -1090,7 +1090,7 @@ function ScannerFooter({
         "Sin registros"
 
     return (
-        <footer className="grid overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white sm:grid-cols-3">
+        <footer className="mt-auto grid overflow-hidden border border-alquimia-border bg-alquimia-white sm:grid-cols-3">
             <div className="border-b border-alquimia-border px-4 py-3 text-center sm:border-b-0 sm:border-r">
                 <p className="text-[11px] text-alquimia-gray">
                     Registros de hoy

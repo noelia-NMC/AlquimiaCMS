@@ -1,8 +1,8 @@
 import { useState } from "react"
 import { Menu } from "lucide-react"
-import { Outlet } from "react-router"
 import { CmsSidebar } from "../../components/layout/CmsSidebar"
 import { BrandLogo } from "../../components/common/BrandLogo"
+import { DashboardAccessContent } from "../../components/layout/DashboardAccessContent"
 
 export function DashboardLayout() {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false)
@@ -30,16 +30,12 @@ export function DashboardLayout() {
                     <Menu size={20} />
                 </button>
 
-                <BrandLogo
-                    variant="full"
-                    tone="black"
-                    className="w-33"
-                />
+                <BrandLogo variant="full" tone="black" className="w-33" />
             </header>
 
             <div className="min-h-screen lg:pl-56.5">
                 <main className="mx-auto w-full max-w-360 px-5 py-6 pt-24 sm:px-6 lg:px-8 lg:pt-8">
-                    <Outlet />
+                    <DashboardAccessContent />
                 </main>
             </div>
         </div>

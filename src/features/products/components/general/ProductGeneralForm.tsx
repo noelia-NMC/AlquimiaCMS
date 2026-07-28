@@ -362,27 +362,10 @@ export function ProductGeneralForm({
             <SectionTitle
               icon={Package}
               title="Publicación"
-              description="Controla cómo se ordena y destaca en la tienda."
+              description="Configura si el producto debe aparecer en espacios destacados de la tienda."
             />
 
             <div className="space-y-4">
-              <label className="block">
-                <span className="text-[13px] font-medium text-alquimia-black">
-                  Orden de visualización
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={draft.displayOrder}
-                  onChange={(event) =>
-                    onDraftChange("displayOrder", event.target.value)
-                  }
-                  disabled={disabled}
-                  className={inputClassName}
-                />
-              </label>
-
               <label className="flex items-start gap-3 rounded-lg border border-alquimia-border bg-alquimia-soft px-4 py-3">
                 <input
                   type="checkbox"

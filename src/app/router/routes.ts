@@ -61,6 +61,7 @@ export const APP_ROUTES = {
     websitePagesBuilder: "/website-pages/:id/builder",
 
     users: "/users",
+    roles: "/roles",
     settings: "/settings",
     theAlchemist: "/the-alchemist",
 } as const

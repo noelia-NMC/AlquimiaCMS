@@ -1,5 +1,6 @@
 export type OrderStatus =
     | "RECEIVED"
+    | "ACCEPTED"
     | "IN_PREPARATION"
     | "READY_FOR_PICKUP"
     | "COMPLETED"
@@ -19,9 +20,7 @@ export type OrderPaymentMethod =
     | "OTHER_PROVIDER"
 
 export type OrderSource = "APP" | "WEB" | "CMS"
-
 export type OrderFulfillmentType = "PICKUP" | "DELIVERY"
-
 export type OrderSortDirection = "asc" | "desc"
 
 export interface OrderItemOption {
@@ -110,9 +109,28 @@ export interface OrdersQuery {
 export interface OrderUpdatePayload {
     status?: OrderStatus
     paymentStatus?: OrderPaymentStatus
-    estimatedReadyAt?: string
-    internalNotes?: string
-    cancellationReason?: string
+    estimatedReadyAt?: string | null
+    internalNotes?: string | null
+    cancellationReason?: string | null
+}
+
+export interface OrderStatusHistoryRecord {
+    id: string
+    orderId: string
+    previousStatus?: string | null
+    previousStatusLabel?: string | null
+    newStatus?: string | null
+    newStatusLabel?: string | null
+    previousPaymentStatus?: string | null
+    previousPaymentStatusLabel?: string | null
+    newPaymentStatus?: string | null
+    newPaymentStatusLabel?: string | null
+    changeSource?: string | null
+    changeSourceLabel?: string | null
+    changedBy?: string | null
+    reason?: string | null
+    notes?: string | null
+    changedAt: string
 }
 
 export interface LoyaltyCustomer {

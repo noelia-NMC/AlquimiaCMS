@@ -14,6 +14,7 @@ import { AccessDeniedPage } from "../../features/auth/pages/AccessDeniedPage"
 import { LoginPage } from "../../features/auth/pages/LoginPage"
 
 import { DashboardPage } from "../../features/dashboard/pages/DashboardPage"
+import { WelcomePage } from "../../features/dashboard/pages/WelcomePage"
 
 import { ProductsPage } from "../../features/products/pages/ProductsPage"
 import { CreateProductPage } from "../../features/products/pages/CreateProductPage"
@@ -67,6 +68,7 @@ import {
 
 import { SettingsPage } from "../../features/settings/pages/SettingsPage"
 import { UsersPage } from "../../features/users/pages/UsersPage"
+import { RolesPage } from "../../features/roles/pages/RolesPage"
 import { TheAlchemistPage } from "../../features/the-alchemist/pages/TheAlchemistPage"
 
 const router = createBrowserRouter([
@@ -84,14 +86,6 @@ const router = createBrowserRouter([
         ],
     },
     {
-        path: APP_ROUTES.accessDenied,
-        element: (
-            <ProtectedRoute>
-                <AccessDeniedPage />
-            </ProtectedRoute>
-        ),
-    },
-    {
         path: "/",
         element: (
             <ProtectedRoute>
@@ -101,12 +95,11 @@ const router = createBrowserRouter([
         children: [
             {
                 index: true,
-                element: (
-                    <Navigate
-                        to={APP_ROUTES.dashboard}
-                        replace
-                    />
-                ),
+                element: <WelcomePage />,
+            },
+            {
+                path: "access-denied",
+                element: <AccessDeniedPage />,
             },
             {
                 path: "dashboard",
@@ -319,6 +312,10 @@ const router = createBrowserRouter([
             {
                 path: "users",
                 element: <UsersPage />,
+            },
+            {
+                path: "roles",
+                element: <RolesPage />,
             },
             {
                 path: "settings",

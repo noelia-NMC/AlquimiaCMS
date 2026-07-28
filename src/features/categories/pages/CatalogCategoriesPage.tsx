@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { useNavigate, useParams } from "react-router"
+import { useLocation, useNavigate, useParams } from "react-router"
 import {
     AlertTriangle,
     CheckCircle2,
@@ -307,6 +307,7 @@ function DeleteCategoryModal({
 
 export function CatalogCategoriesPage() {
     const navigate = useNavigate()
+    const location = useLocation()
     const { categoryId } = useParams<{ categoryId?: string }>()
 
     const [categories, setCategories] = useState<CategoryRecord[]>([])
@@ -425,6 +426,22 @@ export function CatalogCategoriesPage() {
         setPage(1)
         void loadCategories()
     }, [loadCategories])
+
+    useEffect(() => {
+        const navigationState = location.state as
+            | { categoryNotice?: Notice }
+            | null
+
+        if (!navigationState?.categoryNotice) {
+            return
+        }
+
+        setNotice(navigationState.categoryNotice)
+        navigate(`${location.pathname}${location.search}`, {
+            replace: true,
+            state: null,
+        })
+    }, [location.pathname, location.search, location.state, navigate])
 
     useEffect(() => {
         if (isLoading || !categoryId || !currentCategory || categories.length > 0 || directProductCount === 0) {
@@ -728,17 +745,59 @@ export function CatalogCategoriesPage() {
                     )}
 
                     {filteredCategories.length > 0 && (
-                        <footer className="flex flex-col gap-4 border-t border-alquimia-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                            <p className="text-[12px] font-semibold text-alquimia-muted">
-                                Mostrando <span className="text-alquimia-black">{firstVisible}–{lastVisible}</span> de <span className="text-alquimia-black">{filteredCategories.length}</span> registros
+                        <footer className="flex flex-col gap-4 border-t border-alquimia-border px-5 py-4 text-[13px] font-semibold text-alquimia-black lg:flex-row lg:items-center lg:justify-between">
+                            <p>
+                                Mostrando {firstVisible} a {lastVisible} de {filteredCategories.length}{" "}
+                                {currentCategory ? "subcategorías" : "categorías"}
                             </p>
-                            <div className="flex flex-wrap items-center gap-3">
-                                <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1) }} className="h-9 rounded-lg border border-alquimia-border bg-alquimia-white px-3 text-[12px] font-semibold text-alquimia-black outline-none focus:border-alquimia-gold">
-                                    {[5, 10, 25].map((size) => <option key={size} value={size}>{size} por página</option>)}
+
+                            <div className="flex items-center justify-center">
+                                <select
+                                    value={pageSize}
+                                    onChange={(event) => {
+                                        setPageSize(Number(event.target.value))
+                                        setPage(1)
+                                    }}
+                                    className="h-11 rounded-full border border-alquimia-gold/40 bg-alquimia-white px-5 text-[13px] font-semibold outline-none"
+                                >
+                                    {[5, 10, 25].map((size) => (
+                                        <option key={size} value={size}>
+                                            Mostrar {size} resultados
+                                        </option>
+                                    ))}
                                 </select>
-                                <button type="button" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={safePage <= 1} className="flex h-9 w-9 items-center justify-center rounded-lg border border-alquimia-border text-alquimia-black transition hover:bg-alquimia-cream disabled:opacity-40"><ChevronLeft size={16} /></button>
-                                <span className="min-w-24 text-center text-[12px] font-semibold text-alquimia-black">Página {safePage} de {totalPages}</span>
-                                <button type="button" onClick={() => setPage((current) => Math.min(totalPages, current + 1))} disabled={safePage >= totalPages} className="flex h-9 w-9 items-center justify-center rounded-lg border border-alquimia-border text-alquimia-black transition hover:bg-alquimia-cream disabled:opacity-40"><ChevronRight size={16} /></button>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-5">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPage((current) => Math.max(1, current - 1))
+                                    }
+                                    disabled={safePage <= 1}
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-40"
+                                    aria-label="Página anterior"
+                                >
+                                    <ChevronLeft size={18} />
+                                </button>
+
+                                <span>
+                                    Página {safePage} de {totalPages}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPage((current) =>
+                                            Math.min(totalPages, current + 1),
+                                        )
+                                    }
+                                    disabled={safePage >= totalPages}
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-alquimia-black transition hover:bg-alquimia-cream disabled:cursor-not-allowed disabled:opacity-40"
+                                    aria-label="Página siguiente"
+                                >
+                                    <ChevronRight size={18} />
+                                </button>
                             </div>
                         </footer>
                     )}

@@ -33,7 +33,7 @@ interface UseCategoriesManagementOptions {
     initialMode?: CategoriesInitialMode
     categoryId?: string
     initialParentId?: string
-    onExit?: () => void
+    onExit?: (notice?: CategoryNotice) => void
 }
 
 export type CategoryFilter = "visible" | "hidden" | "all"
@@ -543,21 +543,24 @@ export function useCategoriesManagement({
                 loadCategoryOptions(),
             ])
 
-            showNotice(
-                "success",
-                wasCreating
+            const successNotice: CategoryNotice = {
+                type: "success",
+                message: wasCreating
                     ? initialParentId
                         ? "Subcategoría guardada correctamente."
                         : "Categoría guardada correctamente."
                     : "Categoría modificada correctamente.",
-            )
+            }
 
             if (initialMode !== "list" && onExit) {
-                window.setTimeout(() => {
-                    resetWorkspace()
-                    onExit()
-                }, 700)
+                resetWorkspace()
+                onExit(successNotice)
+                return
             }
+
+            setViewMode("list")
+            resetWorkspace()
+            setNotice(successNotice)
         } catch (error) {
             if (savedCategoryId) {
                 try {
@@ -593,16 +596,11 @@ export function useCategoriesManagement({
             await deleteCategory(selectedCategoryId)
 
             if (initialMode !== "list" && onExit) {
-                showNotice(
-                    "success",
-                    "Categoría eliminada correctamente.",
-                )
-
-                window.setTimeout(() => {
-                    resetWorkspace()
-                    onExit()
-                }, 700)
-
+                resetWorkspace()
+                onExit({
+                    type: "success",
+                    message: "Categoría eliminada correctamente.",
+                })
                 return
             }
 
