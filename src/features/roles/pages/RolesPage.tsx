@@ -202,6 +202,7 @@ export function RolesPage() {
                         isOpen={rolesManagement.isFormOpen}
                         mode={rolesManagement.formMode}
                         values={rolesManagement.formValues}
+                    currentRole={rolesManagement.roleToEdit}
                         isSubmitting={rolesManagement.isSubmitting}
                         errorMessage={rolesManagement.formError}
                         onChange={rolesManagement.setFormValues}

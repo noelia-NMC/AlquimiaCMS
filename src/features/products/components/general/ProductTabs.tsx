@@ -7,6 +7,7 @@ export type ProductTab =
     | "attributes"
     | "offers"
     | "related"
+    | "web-detail"
     | "loyalty"
 
 interface ProductTabsProps {
@@ -24,7 +25,8 @@ const tabs: Array<{ value: ProductTab; label: string }> = [
     { value: "attributes", label: "Características" },
     { value: "offers", label: "Promociones" },
     { value: "related", label: "Relacionados" },
-    { value: "loyalty", label: "Puntos" },
+    { value: "web-detail", label: "Detalle WEB" },
+    //{ value: "loyalty", label: "Puntos" },
 ]
 
 export function ProductTabs({

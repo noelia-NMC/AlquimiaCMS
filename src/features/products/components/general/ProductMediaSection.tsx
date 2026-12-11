@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ImageIcon, LoaderCircle, Pencil, Plus, Trash2, Video, X } from "lucide-react";
+import { ImageIcon, LoaderCircle, Pencil, Plus, Trash2, X } from "lucide-react";
 import type {
   ProductImage,
   ProductMediaResponse,
@@ -144,10 +144,6 @@ export function ProductMediaSection({
 
   function handleImageChange(file: File | null) {
     setSelectedImage(file ? createImageFromFile(file) : null);
-
-    if (file?.type.startsWith("video/") && (imageRole === "MAIN" || imageRole === "THUMBNAIL")) {
-      setImageRole("GALLERY");
-    }
   }
 
   function handleEditMedia(item: ProductMediaResponse) {
@@ -166,23 +162,12 @@ export function ProductMediaSection({
   async function handleSaveMedia() {
     if (!productId || !selectedImage?.file || isSavingMedia) {
       if (!selectedImage?.file) {
-        onNotice("error", "Selecciona una foto o un video para continuar.");
+        onNotice("error", "Selecciona una imagen para continuar.");
       }
       return;
     }
 
     const numericOrder = Number(displayOrder);
-
-    if (
-      selectedImage.file.type.startsWith("video/") &&
-      (imageRole === "MAIN" || imageRole === "THUMBNAIL")
-    ) {
-      onNotice(
-        "error",
-        "Los videos cortos deben guardarse en Galería o Banner.",
-      );
-      return;
-    }
 
     if (!Number.isInteger(numericOrder) || numericOrder < 0) {
       onNotice(
@@ -228,9 +213,7 @@ export function ProductMediaSection({
     } catch (error) {
       try {
         await refreshMedia();
-      } catch {
-        // La notificación principal conserva el error original.
-      }
+      } catch {}
       onNotice("error", getErrorMessage(error));
     } finally {
       setIsSavingMedia(false);
@@ -265,22 +248,19 @@ export function ProductMediaSection({
   }
 
   const isActionBusy = isSavingMedia || deletingMediaId !== null;
-  const selectedIsVideo = Boolean(selectedImage?.file.type.startsWith("video/"));
-
   return (
     <section className="border border-alquimia-border bg-alquimia-white px-5 py-5">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <ImageIcon size={17} className="text-alquimia-gold" />
-            <Video size={16} className="text-alquimia-gold" />
             <h2 className="text-[15px] font-semibold text-alquimia-black">
-              Fotos y videos del producto
+              Imágenes del producto
             </h2>
           </div>
 
           <p className="mt-1 text-[12px] leading-5 text-alquimia-muted">
-            Agrega la foto principal, imágenes adicionales o videos cortos.
+            Agrega la imagen principal, miniatura, galería o banner.
           </p>
         </div>
 
@@ -299,7 +279,7 @@ export function ProductMediaSection({
 
       {isCreating || !productId ? (
         <div className="mt-4 rounded-xl border border-dashed border-alquimia-border bg-alquimia-soft px-4 py-5 text-center text-[13px] font-medium text-alquimia-muted">
-          Guarda primero el producto para poder agregar fotos o videos.
+          Guarda primero el producto para poder agregar imágenes.
         </div>
       ) : (
         <>
@@ -307,8 +287,8 @@ export function ProductMediaSection({
             <ProductDropzone
               label={
                 editingMediaId
-                  ? "Nuevo archivo de reemplazo*"
-                  : "Foto o video*"
+                  ? "Nueva imagen de reemplazo*"
+                  : "Imagen*"
               }
               image={selectedImage}
               onChange={handleImageChange}
@@ -328,9 +308,9 @@ export function ProductMediaSection({
                   disabled={isSavingMedia || editingMediaId !== null}
                   className={inputClassName}
                 >
-                  <option value="MAIN" disabled={selectedIsVideo}>Imagen principal</option>
+                  <option value="MAIN">Imagen principal</option>
                   <option value="GALLERY">Galería</option>
-                  <option value="THUMBNAIL" disabled={selectedIsVideo}>Miniatura</option>
+                  <option value="THUMBNAIL">Miniatura</option>
                   <option value="BANNER">Banner</option>
                 </select>
                 <p className="mt-1 text-[11px] leading-4 text-alquimia-muted">
@@ -428,7 +408,7 @@ export function ProductMediaSection({
               </div>
             ) : mediaItems.length === 0 ? (
               <div className="mt-4 rounded-xl border border-dashed border-alquimia-border bg-alquimia-soft px-4 py-7 text-center text-[13px] text-alquimia-muted">
-                Este producto todavía no tiene fotos ni videos.
+                Este producto todavía no tiene imágenes.
               </div>
             ) : (
               <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

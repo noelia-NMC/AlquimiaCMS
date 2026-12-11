@@ -7,10 +7,9 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Edit2,
-  Eye,
   FilterX,
   Globe2,
-  ImageOff,
+  LayoutTemplate,
   LoaderCircle,
   PackageOpen,
   Plus,
@@ -18,18 +17,16 @@ import {
   SlidersHorizontal,
   Star,
   Trash2,
-  Video,
-  X,
 } from "lucide-react";
 import type { useProductsManagement } from "../../hooks/useProductsManagement";
 import type {
   ProductLanguage,
   ProductListParams,
-  ProductMediaSummaryResponse,
   ProductStatus,
   ProductSummaryResponse,
   ProductType,
 } from "../../types/product.types";
+import { ProductSectionSettingsModal } from "./ProductSectionSettingsModal";
 
 type ProductsManagement = ReturnType<typeof useProductsManagement>;
 
@@ -105,110 +102,6 @@ function ProductStatusBadge({ status }: { status: ProductStatus }) {
     >
       {statusLabels[status]}
     </span>
-  );
-}
-
-function ProductImage({
-  media,
-  productName,
-  onPreview,
-}: {
-  media: ProductMediaSummaryResponse | null;
-  productName: string;
-  onPreview: (media: ProductMediaSummaryResponse) => void;
-}) {
-  if (!media?.url) {
-    return (
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-dashed border-alquimia-border bg-alquimia-soft text-alquimia-muted">
-        <ImageOff size={20} />
-      </div>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => onPreview(media)}
-      className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-alquimia-border bg-alquimia-soft"
-      aria-label={`Ver archivo de ${productName}`}
-    >
-      {media.mediaType === "VIDEO" ? (
-        <span className="flex h-full w-full items-center justify-center bg-alquimia-black text-alquimia-white">
-          <Video size={22} />
-        </span>
-      ) : (
-        <img
-          src={media.url}
-          alt={media.altText || productName}
-          className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
-        />
-      )}
-
-      <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/35 group-hover:opacity-100">
-        <Eye size={17} />
-      </span>
-    </button>
-  );
-}
-
-function ImagePreviewModal({
-  media,
-  onClose,
-}: {
-  media: ProductMediaSummaryResponse | null;
-  onClose: () => void;
-}) {
-  if (!media) {
-    return null;
-  }
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/70 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Vista previa del archivo del producto"
-    >
-      <div className="relative max-h-[88vh] w-full max-w-4xl overflow-hidden rounded-2xl bg-alquimia-white shadow-2xl">
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-alquimia-black/75 text-white transition hover:bg-alquimia-black"
-          aria-label="Cerrar vista previa"
-        >
-          <X size={18} />
-        </button>
-
-        {media.mediaType === "VIDEO" ? (
-          <video
-            src={media.url}
-            controls
-            autoPlay
-            className="max-h-[82vh] w-full object-contain"
-          />
-        ) : (
-          <img
-            src={media.url}
-            alt={media.altText || "Imagen del producto"}
-            className="max-h-[82vh] w-full object-contain"
-          />
-        )}
-
-        {(media.altText || media.caption) && (
-          <div className="border-t border-alquimia-border px-5 py-4">
-            <p className="text-[13px] font-semibold text-alquimia-black">
-              {media.altText || "Archivo del producto"}
-            </p>
-
-            {media.caption && (
-              <p className="mt-1 text-[12px] text-alquimia-muted">
-                {media.caption}
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -326,11 +219,10 @@ function ProductLanguageMenu({
 }
 
 export function ProductsListView({ management }: ProductsListViewProps) {
-  const [previewMedia, setPreviewMedia] =
-    useState<ProductMediaSummaryResponse | null>(null);
   const [productToDelete, setProductToDelete] =
     useState<ProductSummaryResponse | null>(null);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [isSectionSettingsOpen, setIsSectionSettingsOpen] = useState(false);
 
   const {
     products,
@@ -406,9 +298,10 @@ export function ProductsListView({ management }: ProductsListViewProps) {
 
   return (
     <section className="space-y-7 font-alquimia-sans">
-      <ImagePreviewModal
-        media={previewMedia}
-        onClose={() => setPreviewMedia(null)}
+      <ProductSectionSettingsModal
+        isOpen={isSectionSettingsOpen}
+        onClose={() => setIsSectionSettingsOpen(false)}
+        onNotice={(type, message) => management.setNotice({ type, message })}
       />
 
       <DeleteProductModal
@@ -440,14 +333,27 @@ export function ProductsListView({ management }: ProductsListViewProps) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={management.handleCreate}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-5 text-[14px] font-semibold text-alquimia-white shadow-md transition hover:bg-alquimia-black/90"
-        >
-          <Plus size={16} />
-          Crear producto
-        </button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          {!isCategoryContext && (
+            <button
+              type="button"
+              onClick={() => setIsSectionSettingsOpen(true)}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-alquimia-border bg-alquimia-white px-5 text-[13px] font-semibold text-alquimia-black shadow-sm transition hover:border-alquimia-black"
+            >
+              <LayoutTemplate size={16} />
+              Configurar sección WEB
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={management.handleCreate}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-5 text-[14px] font-semibold text-alquimia-white shadow-md transition hover:bg-alquimia-black/90"
+          >
+            <Plus size={16} />
+            Crear producto
+          </button>
+        </div>
       </header>
 
       <div className="overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-sm">
@@ -653,11 +559,10 @@ export function ProductsListView({ management }: ProductsListViewProps) {
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse text-left">
+          <table className="w-full min-w-[860px] border-collapse text-left">
             <thead>
               <tr className="border-b border-alquimia-border bg-alquimia-soft">
                 <th className="px-5 py-4 text-[12px] font-bold uppercase text-alquimia-black">Producto</th>
-                <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Imagen</th>
                 <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Categoría</th>
                 <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Precio</th>
                 <th className="px-4 py-4 text-[12px] font-bold uppercase text-alquimia-black">Inventario</th>
@@ -669,7 +574,7 @@ export function ProductsListView({ management }: ProductsListViewProps) {
             <tbody>
               {isLoadingProducts && (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-sm font-medium text-alquimia-muted">
+                  <td colSpan={6} className="px-5 py-12 text-center text-sm font-medium text-alquimia-muted">
                     <span className="inline-flex items-center gap-2">
                       <LoaderCircle size={18} className="animate-spin text-alquimia-gold" />
                       Cargando productos...
@@ -698,10 +603,6 @@ export function ProductsListView({ management }: ProductsListViewProps) {
                           {product.sku || "Código automático"} · {productTypeLabels[product.productType]}
                         </span>
                       </div>
-                    </td>
-
-                    <td className="px-4 py-4">
-                      <ProductImage media={product.mainMedia} productName={product.name} onPreview={setPreviewMedia} />
                     </td>
 
                     <td className="max-w-[180px] px-4 py-4 text-[12px] font-medium text-alquimia-black">
@@ -752,7 +653,7 @@ export function ProductsListView({ management }: ProductsListViewProps) {
 
               {!isLoadingProducts && products.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center">
+                  <td colSpan={6} className="px-5 py-12 text-center">
                     <div className="flex flex-col items-center justify-center text-center">
                       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-alquimia-cream text-alquimia-gold">
                         <PackageOpen size={24} />

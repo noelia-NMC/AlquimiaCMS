@@ -15,6 +15,8 @@ import {
     WalletCards,
 } from "lucide-react"
 import { useState, type ReactNode } from "react"
+import { useSearchParams } from "react-router"
+import { SiteContactPage } from "../../site-contact/pages/SiteContactPage"
 import { StoreLocationMapModal } from "../components/StoreLocationMapModal"
 import { StoreSettingsMessageModal } from "../components/StoreSettingsMessageModal"
 import { StoreSettingsToggle } from "../components/StoreSettingsToggle"
@@ -97,7 +99,7 @@ function FieldLabel({
     )
 }
 
-export function TheAlchemistPage() {
+function StoreSettingsPage() {
     const store = useStoreSettings()
     const [isMapOpen, setIsMapOpen] = useState(false)
     const disabled = store.isLoading || store.isSaving
@@ -623,29 +625,19 @@ export function TheAlchemistPage() {
                             <StoreSettingsToggle
                                 title="QR o transferencia"
                                 description="Pago mediante QR bancario o transferencia."
-                                checked={store.form.qrTransferEnabled}
-                                disabled={disabled}
-                                onChange={(checked) =>
-                                    store.updateField(
-                                        "qrTransferEnabled",
-                                        checked,
-                                    )
-                                }
+                                checked={false}
+                                disabled
+                                onChange={() => undefined}
                             />
                             <StoreSettingsToggle
                                 title="Efectivo al recoger"
                                 description="Pago presencial al retirar el pedido."
-                                checked={store.form.cashOnPickupEnabled}
-                                disabled={disabled}
-                                onChange={(checked) =>
-                                    store.updateField(
-                                        "cashOnPickupEnabled",
-                                        checked,
-                                    )
-                                }
+                                checked={false}
+                                disabled
+                                onChange={() => undefined}
                             />
                             <StoreSettingsToggle
-                                title="Tarjeta"
+                                title="Tarjeta (Stripe)"
                                 description="Pago con tarjeta mediante el proveedor configurado."
                                 checked={store.form.cardEnabled}
                                 disabled={disabled}
@@ -659,14 +651,9 @@ export function TheAlchemistPage() {
                             <StoreSettingsToggle
                                 title="Otro proveedor"
                                 description="Habilita una pasarela o alternativa adicional."
-                                checked={store.form.otherProviderEnabled}
-                                disabled={disabled}
-                                onChange={(checked) =>
-                                    store.updateField(
-                                        "otherProviderEnabled",
-                                        checked,
-                                    )
-                                }
+                                checked={false}
+                                disabled
+                                onChange={() => undefined}
                             />
                         </div>
 
@@ -732,6 +719,98 @@ export function TheAlchemistPage() {
                 message={store.messageState.message}
                 onClose={store.closeMessage}
             />
+        </div>
+    )
+}
+
+export function TheAlchemistPage() {
+    const [searchParams, setSearchParams] = useSearchParams()
+    const activeTab = searchParams.get("tab") === "contact" ? "contact" : "store"
+
+    function selectTab(tab: "store" | "contact") {
+        if (tab === "contact") {
+            setSearchParams({ tab: "contact" })
+            return
+        }
+
+        setSearchParams({})
+    }
+
+    return (
+        <div className="space-y-5">
+            <nav className="rounded-2xl border border-alquimia-border bg-alquimia-white p-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.025)]">
+                <div className="grid gap-1 sm:grid-cols-2">
+                    <button
+                        type="button"
+                        onClick={() => selectTab("store")}
+                        className={`flex min-h-14 items-center gap-3 rounded-xl px-4 text-left transition ${
+                            activeTab === "store"
+                                ? "bg-alquimia-black text-alquimia-white"
+                                : "text-alquimia-gray hover:bg-alquimia-soft hover:text-alquimia-black"
+                        }`}
+                    >
+                        <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                                activeTab === "store"
+                                    ? "bg-alquimia-white/10"
+                                    : "bg-alquimia-soft"
+                            }`}
+                        >
+                            <Settings2 className="h-4 w-4" />
+                        </span>
+                        <span>
+                            <span className="block text-sm font-semibold">
+                                Configuración de tienda
+                            </span>
+                            <span
+                                className={`mt-0.5 block text-xs ${
+                                    activeTab === "store"
+                                        ? "text-alquimia-white/65"
+                                        : "text-alquimia-gray"
+                                }`}
+                            >
+                                Horarios, pedidos, mensajes y pagos
+                            </span>
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => selectTab("contact")}
+                        className={`flex min-h-14 items-center gap-3 rounded-xl px-4 text-left transition ${
+                            activeTab === "contact"
+                                ? "bg-alquimia-black text-alquimia-white"
+                                : "text-alquimia-gray hover:bg-alquimia-soft hover:text-alquimia-black"
+                        }`}
+                    >
+                        <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                                activeTab === "contact"
+                                    ? "bg-alquimia-white/10"
+                                    : "bg-alquimia-soft"
+                            }`}
+                        >
+                            <MessageSquareText className="h-4 w-4" />
+                        </span>
+                        <span>
+                            <span className="block text-sm font-semibold">
+                                Contacto WEB
+                            </span>
+                            <span
+                                className={`mt-0.5 block text-xs ${
+                                    activeTab === "contact"
+                                        ? "text-alquimia-white/65"
+                                        : "text-alquimia-gray"
+                                }`}
+                            >
+                                Canales, redes, ubicaciones y galería
+                            </span>
+                        </span>
+                    </button>
+                </div>
+            </nav>
+
+            {activeTab === "contact" ? <SiteContactPage /> : <StoreSettingsPage />}
         </div>
     )
 }

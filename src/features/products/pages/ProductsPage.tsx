@@ -129,11 +129,7 @@ export function ProductsPage({
         }
     }, [categoryId])
 
-    function handleBreadcrumbClick(item: CategoryBreadcrumb, index: number) {
-        if (index === breadcrumbs.length - 1) {
-            return
-        }
-
+    function handleBreadcrumbClick(item: CategoryBreadcrumb) {
         navigate(`/website/products/category/${item.id}`)
     }
 
@@ -149,27 +145,23 @@ export function ProductsPage({
                         Categorías
                     </button>
 
-                    {breadcrumbs.map((item, index) => {
-                        const isCurrent = index === breadcrumbs.length - 1
+                    {breadcrumbs.map((item) => (
+                        <div key={item.id} className="flex min-w-0 items-center gap-2">
+                            <ChevronRight size={14} className="shrink-0 text-alquimia-muted" />
+                            <button
+                                type="button"
+                                onClick={() => handleBreadcrumbClick(item)}
+                                className="max-w-[220px] truncate text-alquimia-muted transition hover:text-alquimia-gold"
+                            >
+                                {item.name}
+                            </button>
+                        </div>
+                    ))}
 
-                        return (
-                            <div key={item.id} className="flex min-w-0 items-center gap-2">
-                                <ChevronRight size={14} className="shrink-0 text-alquimia-muted" />
-                                <button
-                                    type="button"
-                                    onClick={() => handleBreadcrumbClick(item, index)}
-                                    disabled={isCurrent}
-                                    className={`max-w-[220px] truncate transition ${
-                                        isCurrent
-                                            ? "cursor-default text-alquimia-black"
-                                            : "text-alquimia-muted hover:text-alquimia-gold"
-                                    }`}
-                                >
-                                    {item.name}
-                                </button>
-                            </div>
-                        )
-                    })}
+                    <div className="flex min-w-0 items-center gap-2">
+                        <ChevronRight size={14} className="shrink-0 text-alquimia-muted" />
+                        <span className="text-alquimia-black">Productos</span>
+                    </div>
                 </div>
             )}
 

@@ -39,8 +39,8 @@ export function AppCustomersPage() {
 export function AppCompaniesPage() {
     return (
         <FeaturePlaceholderPage
-            title="Empresas"
-            description="Administra empresas vinculadas al ecosistema Alquimia."
+            title="Mayoristas"
+            description="Gestiona clientes mayoristas y sus pedidos."
         />
     )
 }

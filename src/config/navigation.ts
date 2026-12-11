@@ -1,14 +1,19 @@
 import {
     Building2,
+    CalendarDays,
     FileText,
     FlaskConical,
+    GraduationCap,
     Grid3X3,
+    Inbox,
     Layers3,
     LayoutDashboard,
     LogOut,
     Package,
     ShoppingBag,
     ShieldCheck,
+    Settings2,
+    Smartphone,
     Star,
     Users,
 } from "lucide-react"
@@ -57,33 +62,6 @@ export const navigationSections: NavigationSection[] = [
                 },
             },
             {
-                label: "Secciones",
-                icon: Layers3,
-                to: APP_ROUTES.sections,
-                permission: {
-                    paths: ["/sections", "/web/sections", "/website/sections"],
-                    titles: ["Secciones", "Sections"],
-                },
-            },
-            {
-                label: "Cards",
-                icon: Grid3X3,
-                to: APP_ROUTES.cards,
-                permission: {
-                    paths: ["/cards", "/web/cards", "/website/cards"],
-                    titles: ["Cards", "Tarjetas"],
-                },
-            },
-            {
-                label: "Type Groups",
-                icon: Layers3,
-                to: APP_ROUTES.typeGroups,
-                permission: {
-                    paths: ["/type-groups", "/web/type-groups", "/website/type-groups"],
-                    titles: ["Type Groups", "Grupos de tipos"],
-                },
-            },
-            {
                 label: "Productos",
                 icon: Package,
                 to: APP_ROUTES.websiteProducts,
@@ -106,11 +84,112 @@ export const navigationSections: NavigationSection[] = [
                     titles: ["Productores", "Producers"],
                 },
             },
+            {
+                label: "Academy",
+                icon: GraduationCap,
+                to: APP_ROUTES.websiteAcademy,
+                permission: {
+                    paths: [
+                        "/website/academy",
+                        "/web/academy",
+                        "/academy",
+                        "/cms/site/activities",
+                    ],
+                    titles: ["Academy", "Academia", "Cursos", "Curso"],
+                    sections: ["Página web", "Pagina web", "Web"],
+                },
+            },
+            {
+                label: "Eventos",
+                icon: CalendarDays,
+                to: APP_ROUTES.websiteEvents,
+                permission: {
+                    paths: [
+                        "/website/events",
+                        "/web/events",
+                        "/events",
+                        "/eventos",
+                        "/cms/site/activities",
+                    ],
+                    titles: ["Eventos", "Evento", "Events", "Event"],
+                    sections: ["Página web", "Pagina web", "Web"],
+                },
+            },
+            {
+                label: "Formularios WEB",
+                icon: Inbox,
+                to: APP_ROUTES.websiteFormSubmissions,
+                permission: {
+                    paths: [
+                        "/website/form-submissions",
+                        "/web/form-submissions",
+                        "/form-submissions",
+                        "/cms/site/form-submissions",
+                    ],
+                    titles: [
+                        "Formularios WEB",
+                        "Formularios",
+                        "Recepción de formularios",
+                        "Solicitudes WEB",
+                    ],
+                    sections: ["Página web", "Pagina web", "Web"],
+                },
+            },
+        ],
+    },
+    {
+        title: "Settings",
+        items: [
+            {
+                label: "Secciones",
+                icon: Layers3,
+                to: APP_ROUTES.sections,
+                permission: {
+                    paths: ["/sections", "/web/sections", "/website/sections"],
+                    titles: ["Secciones", "Sections"],
+                },
+            },
+            {
+                label: "Cards",
+                icon: Grid3X3,
+                to: APP_ROUTES.cards,
+                permission: {
+                    paths: ["/cards", "/web/cards", "/website/cards"],
+                    titles: ["Cards", "Tarjetas"],
+                },
+            },
+            {
+                label: "Type Groups",
+                icon: Settings2,
+                to: APP_ROUTES.typeGroups,
+                permission: {
+                    paths: ["/type-groups", "/web/type-groups", "/website/type-groups"],
+                    titles: ["Type Groups", "Grupos de tipos"],
+                },
+            },
         ],
     },
     {
         title: "App",
         items: [
+            {
+                label: "Onboarding APP",
+                icon: Smartphone,
+                to: APP_ROUTES.appOnboarding,
+                permission: {
+                    paths: [
+                        "/app/onboarding",
+                        "/onboarding",
+                        "/cms/app/onboarding",
+                    ],
+                    titles: [
+                        "Onboarding APP",
+                        "Onboarding",
+                        "Contenido Onboarding",
+                    ],
+                    sections: ["App", "Aplicación", "Aplicacion"],
+                },
+            },
             {
                 label: "Pedidos",
                 icon: ShoppingBag,
@@ -139,12 +218,12 @@ export const navigationSections: NavigationSection[] = [
                 },
             },
             {
-                label: "Empresas",
+                label: "Mayoristas",
                 icon: Building2,
                 to: APP_ROUTES.appCompanies,
                 permission: {
                     paths: ["/app/companies", "/companies"],
-                    titles: ["Empresas", "Companies"],
+                    titles: ["Mayoristas", "Mayorista", "Empresas", "Empresa", "Companies"],
                 },
             },
         ],
@@ -175,8 +254,15 @@ export const navigationSections: NavigationSection[] = [
                 icon: FlaskConical,
                 to: APP_ROUTES.theAlchemist,
                 permission: {
-                    paths: ["/the-alchemist", "/alchemist", "/settings/alchemist"],
-                    titles: ["The Alchemist", "Alchemist"],
+                    paths: [
+                        "/the-alchemist",
+                        "/alchemist",
+                        "/settings/alchemist",
+                        "/website/information/contact",
+                        "/web/contact",
+                        "/cms/site/contact",
+                    ],
+                    titles: ["The Alchemist", "Alchemist", "Contacto", "Contacto WEB"],
                 },
             },
             {

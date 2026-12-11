@@ -288,7 +288,7 @@ export function useLoyaltyManagement() {
             showMessage(
                 "success",
                 "Configuración guardada",
-                "La equivalencia de ganancia y canje se actualizó correctamente.",
+                "La configuración de puntos por compra y canje se actualizó correctamente.",
             )
         } catch (error) {
             showMessage(

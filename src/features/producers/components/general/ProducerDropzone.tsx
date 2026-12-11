@@ -1,17 +1,21 @@
 import { useState } from "react"
-import { Eye, ImageIcon, X } from "lucide-react"
+import { Eye, ImageIcon, Video, X } from "lucide-react"
 import type { ProducerImage } from "../../types/producer.types"
 
 interface ProducerDropzoneProps {
     label: string
     image: ProducerImage | null
     onChange: (file: File | null) => void
+    mediaType?: "image" | "video"
+    helperText?: string
 }
 
 export function ProducerDropzone({
     label,
     image,
     onChange,
+    mediaType = "image",
+    helperText,
 }: ProducerDropzoneProps) {
     const [isPreviewOpen, setIsPreviewOpen] = useState(false)
 
@@ -48,7 +52,7 @@ export function ProducerDropzone({
             </div>
 
             <label className="group relative flex min-h-40 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-md border border-alquimia-border bg-alquimia-cream/25 px-4 py-5 text-center transition hover:bg-alquimia-soft">
-                {image?.url ? (
+                {image?.url && mediaType === "image" ? (
                     <>
                         <img
                             src={image.url}
@@ -57,6 +61,11 @@ export function ProducerDropzone({
                         />
                         <div className="absolute inset-0 bg-alquimia-black/25" />
                     </>
+                ) : mediaType === "video" ? (
+                    <Video
+                        size={22}
+                        className="relative z-10 text-alquimia-black"
+                    />
                 ) : (
                     <ImageIcon
                         size={22}
@@ -78,7 +87,11 @@ export function ProducerDropzone({
 
                 <input
                     type="file"
-                    accept="image/*"
+                    accept={
+                        mediaType === "video"
+                            ? "video/mp4,video/webm"
+                            : "image/jpeg,image/jpg,image/png,image/webp,image/gif,image/svg+xml"
+                    }
                     className="hidden"
                     onChange={(event) => {
                         onChange(event.target.files?.[0] ?? null)
@@ -88,7 +101,10 @@ export function ProducerDropzone({
             </label>
 
             <p className="mt-2 text-[12px] text-alquimia-muted">
-                Imagen JPG, PNG, WEBP, GIF o SVG. Máximo 20 MB.
+                {helperText ||
+                    (mediaType === "video"
+                        ? "Video MP4 o WEBM. Máximo 200 MB."
+                        : "Imagen JPG, PNG, WEBP, GIF o SVG. Máximo 20 MB.")}
             </p>
 
             {isPreviewOpen && image?.url && (
@@ -109,11 +125,20 @@ export function ProducerDropzone({
                             <X size={18} />
                         </button>
 
-                        <img
-                            src={image.url}
-                            alt={image.name}
-                            className="max-h-[80vh] w-full rounded-xl object-contain"
-                        />
+                        {mediaType === "video" ? (
+                            <video
+                                src={image.url}
+                                poster={image.posterUrl}
+                                controls
+                                className="max-h-[80vh] w-full rounded-xl bg-alquimia-black object-contain"
+                            />
+                        ) : (
+                            <img
+                                src={image.url}
+                                alt={image.name}
+                                className="max-h-[80vh] w-full rounded-xl object-contain"
+                            />
+                        )}
                     </div>
                 </div>
             )}

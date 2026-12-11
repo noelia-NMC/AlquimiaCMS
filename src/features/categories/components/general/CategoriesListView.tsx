@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { OptimizedImage } from "../../../../components/common/OptimizedImage"
 import {
     AlertTriangle,
     CheckCircle2,
@@ -169,9 +170,10 @@ function CategoryImagePreview({ category }: { category: CategoryRecord }) {
                 className="group relative h-12 w-12 overflow-hidden rounded-xl border border-alquimia-border bg-alquimia-soft"
                 aria-label={`Ver imagen de ${categoryName}`}
             >
-                <img
+                <OptimizedImage
                     src={image.url}
                     alt={categoryName}
+                    wrapperClassName="h-full w-full"
                     className="h-full w-full object-cover transition group-hover:scale-105"
                 />
 

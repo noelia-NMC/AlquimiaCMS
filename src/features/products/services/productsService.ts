@@ -7,6 +7,8 @@ import type {
     ProductListParams,
     ProductProducerOption,
     ProductRequest,
+    ProductSectionSettings,
+    ProductSectionSettingsPayload,
     ProductSummaryResponse,
     ProductTranslationRequest,
     ProductTranslationResponse,
@@ -121,6 +123,29 @@ export async function getProducts(
     >(PRODUCTS_ENDPOINT, {
         params: createProductListParams(params),
     })
+
+    return response.data.data
+}
+
+export async function getProductSectionSettings() {
+    const response = await apiClient.get<ApiResponse<ProductSectionSettings>>(
+        `${PRODUCTS_ENDPOINT}/section`,
+    )
+
+    return response.data.data
+}
+
+export async function updateProductSectionSettings(
+    payload: ProductSectionSettingsPayload,
+) {
+    const response = await apiClient.put<ApiResponse<ProductSectionSettings>>(
+        `${PRODUCTS_ENDPOINT}/section`,
+        {
+            title: payload.title.trim(),
+            description: payload.description.trim() || null,
+            orderSection: payload.orderSection,
+        },
+    )
 
     return response.data.data
 }

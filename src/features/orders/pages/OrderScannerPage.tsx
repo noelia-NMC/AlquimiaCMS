@@ -63,7 +63,6 @@ function getCleanCode(value: string) {
             return jsonCode.trim().toUpperCase()
         }
     } catch {
-        // El QR también puede contener texto plano o una URL.
     }
 
     try {
@@ -77,7 +76,6 @@ function getCleanCode(value: string) {
             return urlCode.trim().toUpperCase()
         }
     } catch {
-        // No es una URL; se procesa como texto plano.
     }
 
     const matchedCode = rawValue.match(/ALQ-[A-Z0-9-]+/i)
@@ -168,6 +166,8 @@ export function OrderScannerPage() {
 
     const [code, setCode] = useState("")
     const [amount, setAmount] = useState("50")
+    const [sourceReference, setSourceReference] = useState("")
+    const [reason, setReason] = useState("")
 
     const [customer, setCustomer] =
         useState<LoyaltyCustomer | null>(null)
@@ -263,13 +263,11 @@ export function OrderScannerPage() {
         try {
             await scanner.stop()
         } catch {
-            // La cámara puede estar detenida.
         }
 
         try {
             scanner.clear()
         } catch {
-            // El lector puede haber sido limpiado.
         }
 
         if (isMountedRef.current) {
@@ -414,7 +412,6 @@ export function OrderScannerPage() {
                 try {
                     scanner.clear()
                 } catch {
-                    // El lector no llegó a iniciarse.
                 }
             }
 
@@ -479,6 +476,20 @@ export function OrderScannerPage() {
             return
         }
 
+        if (sourceReference.trim().length > 120) {
+            setFormError(
+                "La referencia no puede superar los 120 caracteres.",
+            )
+            return
+        }
+
+        if (reason.trim().length > 250) {
+            setFormError(
+                "El motivo no puede superar los 250 caracteres.",
+            )
+            return
+        }
+
         setIsSubmitting(true)
         setFormError("")
 
@@ -488,6 +499,9 @@ export function OrderScannerPage() {
                     customerCode:
                         customer.customerCode,
                     purchaseAmount: amountValue,
+                    sourceReference:
+                        sourceReference.trim() || undefined,
+                    reason: reason.trim() || undefined,
                 })
 
             let updatedCustomer: LoyaltyCustomer = {
@@ -508,7 +522,6 @@ export function OrderScannerPage() {
                         response.customerCode,
                     )
             } catch {
-                // La transacción ya fue registrada.
             }
 
             setCustomer(updatedCustomer)
@@ -531,6 +544,8 @@ export function OrderScannerPage() {
     function handleNewScan() {
         setCode("")
         setAmount("50")
+        setSourceReference("")
+        setReason("")
         setCustomer(null)
         setTransaction(null)
         setFormError("")
@@ -865,6 +880,40 @@ export function OrderScannerPage() {
                                     ? settings.purchasePointsDescription
                                     : "La cantidad final será calculada por el servidor."}
                             </p>
+                        </div>
+
+                        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                            <label className="block">
+                                <span className="mb-2 block text-xs font-medium text-alquimia-black">
+                                    Referencia
+                                </span>
+                                <input
+                                    value={sourceReference}
+                                    onChange={(event) => {
+                                        setSourceReference(event.target.value)
+                                        setFormError("")
+                                    }}
+                                    maxLength={120}
+                                    placeholder="Caja, recibo o sucursal"
+                                    className="h-11 w-full rounded-xl border border-alquimia-border bg-alquimia-white px-4 text-sm text-alquimia-black outline-none transition placeholder:text-alquimia-gray focus:border-alquimia-gold"
+                                />
+                            </label>
+
+                            <label className="block">
+                                <span className="mb-2 block text-xs font-medium text-alquimia-black">
+                                    Motivo
+                                </span>
+                                <input
+                                    value={reason}
+                                    onChange={(event) => {
+                                        setReason(event.target.value)
+                                        setFormError("")
+                                    }}
+                                    maxLength={250}
+                                    placeholder="Compra presencial"
+                                    className="h-11 w-full rounded-xl border border-alquimia-border bg-alquimia-white px-4 text-sm text-alquimia-black outline-none transition placeholder:text-alquimia-gray focus:border-alquimia-gold"
+                                />
+                            </label>
                         </div>
 
                         <button

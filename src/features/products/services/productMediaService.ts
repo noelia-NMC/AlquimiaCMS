@@ -7,7 +7,11 @@ import type {
     ProductMediaResponse,
     ProductMediaRole,
 } from "../types/product.types"
-import { validateProductMediaFile } from "../utils/productValidation"
+import { validateProductImageFile } from "../utils/productValidation"
+import {
+    optimizeProductImageForUpload,
+    type ProductImageOptimizationPreset,
+} from "../utils/productImageOptimization"
 
 const MEDIA_ASSETS_ENDPOINT = "/api/v1/cms/media/assets"
 const PRODUCTS_ENDPOINT = "/api/v1/cms/products"
@@ -16,6 +20,7 @@ export interface ProductMediaUploadOptions {
     folder?: string
     altText?: string
     caption?: string
+    optimizationPreset?: ProductImageOptimizationPreset
 }
 
 export interface ProductMediaReplaceOptions extends ProductMediaUploadOptions {
@@ -32,14 +37,26 @@ export async function uploadMediaAsset(
     file: File,
     options: ProductMediaUploadOptions = {},
 ) {
-    const validationError = validateProductMediaFile(file)
+    const validationError = validateProductImageFile(file)
 
     if (validationError) {
         throw new Error(validationError)
     }
 
+    const uploadFile = file.type.startsWith("image/")
+        ? await optimizeProductImageForUpload(
+              file,
+              options.optimizationPreset ?? "MAIN",
+          )
+        : file
+    const optimizedValidationError = validateProductImageFile(uploadFile)
+
+    if (optimizedValidationError) {
+        throw new Error(optimizedValidationError)
+    }
+
     const formData = new FormData()
-    formData.append("file", file)
+    formData.append("file", uploadFile)
 
     const response = await apiClient.post<ApiResponse<MediaAssetResponse>>(
         `${MEDIA_ASSETS_ENDPOINT}/upload`,
@@ -94,7 +111,10 @@ export async function uploadAndAttachProductMedia(
     imageRole: ProductMediaRole,
     options: ProductMediaUploadOptions & { displayOrder?: number } = {},
 ) {
-    const mediaAsset = await uploadMediaAsset(file, options)
+    const mediaAsset = await uploadMediaAsset(file, {
+        ...options,
+        optimizationPreset: imageRole,
+    })
 
     return attachMediaToProduct(productId, {
         mediaAssetId: mediaAsset.id,

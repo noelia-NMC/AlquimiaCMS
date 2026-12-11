@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import {
     AlertTriangle,
     ArrowLeft,
@@ -173,23 +173,6 @@ export function CategoryDetailView({
     const isChildCategory = Boolean(draft.parentId)
     const [isDeleteOpen, setIsDeleteOpen] = useState(false)
     const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
-
-    const parentCategoryName = useMemo(() => {
-        if (!draft.parentId) {
-            return ""
-        }
-
-        const parentCategory = parentCategoryOptions.find(
-            (category) => category.id === draft.parentId,
-        )
-
-        return (
-            parentCategory?.name[language] ||
-            parentCategory?.name.en ||
-            parentCategory?.name.es ||
-            "Categoría padre"
-        )
-    }, [draft.parentId, language, parentCategoryOptions])
 
     return (
         <section className="space-y-5 font-alquimia-sans">
@@ -394,21 +377,32 @@ export function CategoryDetailView({
                             </div>
 
                             {isChildCategory && (
-                                <div>
+                                <label className="block">
                                     <span className="text-[13px] font-medium text-alquimia-black">
                                         Categoría padre
                                     </span>
 
-                                    <div className="mt-2 rounded-md border border-alquimia-border bg-alquimia-soft/50 px-3 py-3">
-                                        <p className="text-[13px] font-semibold text-alquimia-black">
-                                            {parentCategoryName}
-                                        </p>
+                                    <select
+                                        value={draft.parentId}
+                                        onChange={(event) =>
+                                            onDraftChange("parentId", event.target.value)
+                                        }
+                                        className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                    >
+                                        {parentCategoryOptions.map((category) => (
+                                            <option key={category.id} value={category.id}>
+                                                {category.name[language] ||
+                                                    category.name.en ||
+                                                    category.name.es ||
+                                                    "Categoría sin nombre"}
+                                            </option>
+                                        ))}
+                                    </select>
 
-                                        <p className="mt-1 text-[12px] leading-5 text-alquimia-muted">
-                                            La categoría padre se define desde la navegación y no puede modificarse en este formulario.
-                                        </p>
-                                    </div>
-                                </div>
+                                    <span className="mt-1 block text-[12px] leading-5 text-alquimia-muted">
+                                        Puedes mover esta subcategoría a otra categoría principal sin eliminarla.
+                                    </span>
+                                </label>
                             )}
 
                             {isAdvancedOpen && (

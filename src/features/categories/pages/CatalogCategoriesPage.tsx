@@ -10,6 +10,7 @@ import {
     FilterX,
     FolderOpen,
     ImageIcon,
+    LayoutTemplate,
     LoaderCircle,
     PackagePlus,
     Plus,
@@ -27,6 +28,9 @@ import {
 import type { CategoryRecord } from "../types/category.types"
 import { CategoryStatusBadge } from "../components/general/CategoryStatusBadge"
 import { getProducts } from "../../products/services/productsService"
+import type { ProductSummaryResponse } from "../../products/types/product.types"
+import { OptimizedImage } from "../../../components/common/OptimizedImage"
+import { ProductSectionSettingsModal } from "../../products/components/general/ProductSectionSettingsModal"
 
 type NoticeType = "success" | "error"
 
@@ -38,6 +42,32 @@ interface Notice {
 interface BreadcrumbItem {
     id: string
     name: string
+}
+
+const productStatusLabels = {
+    DRAFT: "Borrador",
+    PUBLISHED: "Publicado",
+    ARCHIVED: "Archivado",
+}
+
+const productStatusClasses = {
+    DRAFT: "bg-amber-50 text-amber-700",
+    PUBLISHED: "bg-emerald-50 text-emerald-700",
+    ARCHIVED: "bg-slate-100 text-slate-600",
+}
+
+function formatProductPrice(product: ProductSummaryResponse) {
+    try {
+        return new Intl.NumberFormat("es-BO", {
+            style: "currency",
+            currency: product.currencyCode || "BOB",
+            minimumFractionDigits: 2,
+        })
+            .format(product.regularPrice)
+            .replace("BOB", "Bs")
+    } catch {
+        return `${product.regularPrice.toFixed(2)} ${product.currencyCode || "BOB"}`
+    }
 }
 
 function getCategoryName(category: CategoryRecord | null | undefined) {
@@ -125,9 +155,10 @@ function CategoryImage({
             className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-md border border-alquimia-border bg-alquimia-soft"
             aria-label={`Ver imagen de ${categoryName}`}
         >
-            <img
+            <OptimizedImage
                 src={image.url}
                 alt={categoryName}
+                wrapperClassName="h-full w-full"
                 className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
             />
 
@@ -318,11 +349,18 @@ export function CatalogCategoriesPage() {
     const [page, setPage] = useState(1)
     const [pageSize, setPageSize] = useState(10)
     const [directProductCount, setDirectProductCount] = useState(0)
+    const [globalCategories, setGlobalCategories] = useState<CategoryRecord[]>([])
+    const [globalCategoryTotal, setGlobalCategoryTotal] = useState(0)
+    const [globalProducts, setGlobalProducts] = useState<ProductSummaryResponse[]>([])
+    const [globalProductTotal, setGlobalProductTotal] = useState(0)
+    const [isGlobalSearching, setIsGlobalSearching] = useState(false)
+    const [globalSearchError, setGlobalSearchError] = useState("")
     const [isLoading, setIsLoading] = useState(true)
     const [notice, setNotice] = useState<Notice | null>(null)
     const [previewCategory, setPreviewCategory] = useState<CategoryRecord | null>(null)
     const [categoryToDelete, setCategoryToDelete] = useState<CategoryRecord | null>(null)
     const [isDeleting, setIsDeleting] = useState(false)
+    const [isSectionSettingsOpen, setIsSectionSettingsOpen] = useState(false)
 
     const loadBreadcrumbs = useCallback(async (category: CategoryRecord | null) => {
         if (!category) {
@@ -407,12 +445,6 @@ export function CatalogCategoriesPage() {
             setDirectProductCount(productPage.totalElements)
             await loadBreadcrumbs(categoryDetail)
 
-            if (childCategories.length > 0 && productPage.totalElements > 0) {
-                setNotice({
-                    type: "error",
-                    message: "Esta categoría contiene subcategorías y productos directos. Para mantener el catálogo ordenado, mueve los productos a una categoría final.",
-                })
-            }
         } catch (error) {
             setNotice({ type: "error", message: getErrorMessage(error) })
         } finally {
@@ -444,26 +476,75 @@ export function CatalogCategoriesPage() {
     }, [location.pathname, location.search, location.state, navigate])
 
     useEffect(() => {
-        if (isLoading || !categoryId || !currentCategory || categories.length > 0 || directProductCount === 0) {
+        const search = query.trim()
+
+        if (search.length < 2) {
+            setGlobalCategories([])
+            setGlobalCategoryTotal(0)
+            setGlobalProducts([])
+            setGlobalProductTotal(0)
+            setGlobalSearchError("")
+            setIsGlobalSearching(false)
             return
         }
 
-        window.sessionStorage.setItem(
-            `alquimia-product-category-breadcrumbs:${currentCategory.id}`,
-            JSON.stringify(breadcrumbs),
-        )
+        let isCurrentSearch = true
 
-        const params = new URLSearchParams({
-            categoryId: currentCategory.id,
-            returnTo: `/website/products/category/${currentCategory.id}`,
-        })
+        const timeoutId = window.setTimeout(async () => {
+            setIsGlobalSearching(true)
+            setGlobalSearchError("")
 
-        navigate(`/products?${params.toString()}`, { replace: true })
-    }, [breadcrumbs, categories.length, categoryId, currentCategory, directProductCount, isLoading, navigate])
+            try {
+                const [categoryPage, productPage] = await Promise.all([
+                    getCategories({
+                        search,
+                        page: 0,
+                        size: 20,
+                        sortBy: "displayOrder",
+                        sortDir: "asc",
+                    }),
+                    getProducts({
+                        search,
+                        page: 0,
+                        size: 20,
+                        sortBy: "name",
+                        sortDir: "asc",
+                    }),
+                ])
+
+                if (!isCurrentSearch) {
+                    return
+                }
+
+                setGlobalCategories(categoryPage.items)
+                setGlobalCategoryTotal(categoryPage.totalElements)
+                setGlobalProducts(productPage.items)
+                setGlobalProductTotal(productPage.totalElements)
+            } catch (error) {
+                if (!isCurrentSearch) {
+                    return
+                }
+
+                setGlobalCategories([])
+                setGlobalCategoryTotal(0)
+                setGlobalProducts([])
+                setGlobalProductTotal(0)
+                setGlobalSearchError(getErrorMessage(error))
+            } finally {
+                if (isCurrentSearch) {
+                    setIsGlobalSearching(false)
+                }
+            }
+        }, 350)
+
+        return () => {
+            isCurrentSearch = false
+            window.clearTimeout(timeoutId)
+        }
+    }, [query])
+
 
     const filteredCategories = useMemo(() => {
-        const normalizedQuery = query.trim().toLowerCase()
-
         return categories.filter((category) => {
             const matchesVisibility =
                 visibilityFilter === "all" ||
@@ -474,40 +555,26 @@ export function CatalogCategoriesPage() {
                 return false
             }
 
-            if (!normalizedQuery) {
-                return true
-            }
-
-            const name = getCategoryName(category).toLowerCase()
-            const description = getCategoryDescription(category).toLowerCase()
-            const slug = `${category.slug.es} ${category.slug.en}`.toLowerCase()
-
-            return name.includes(normalizedQuery) || description.includes(normalizedQuery) || slug.includes(normalizedQuery)
+            return true
         })
-    }, [categories, query, visibilityFilter])
+    }, [categories, visibilityFilter])
 
     const totalPages = Math.max(1, Math.ceil(filteredCategories.length / pageSize))
     const safePage = Math.min(page, totalPages)
     const firstVisible = filteredCategories.length > 0 ? (safePage - 1) * pageSize + 1 : 0
     const lastVisible = Math.min(safePage * pageSize, filteredCategories.length)
     const visibleCategories = filteredCategories.slice((safePage - 1) * pageSize, safePage * pageSize)
-    const hasFilters = Boolean(query.trim() || visibilityFilter !== "all")
+    const hasFilters = visibilityFilter !== "all"
+    const globalSearch = query.trim()
+    const globalResultTotal = globalCategoryTotal + globalProductTotal
     const isEmptyCurrentCategory = Boolean(currentCategory && categories.length === 0 && directProductCount === 0)
 
-    const title = currentCategory ? `Subcategorías de ${getCategoryName(currentCategory)}` : "Categorías"
+    const title = currentCategory ? getCategoryName(currentCategory) : "Categorías"
     const description = currentCategory
-        ? "Administra las subcategorías que pertenecen a esta categoría."
+        ? "Administra las subcategorías y los productos asignados directamente a esta categoría."
         : "Administra las categorías principales del catálogo."
 
     function handleCreateCategory() {
-        if (directProductCount > 0) {
-            setNotice({
-                type: "error",
-                message: "No puedes agregar subcategorías porque esta categoría ya contiene productos.",
-            })
-            return
-        }
-
         const parentId = currentCategory?.id || ""
         const returnTo = categoryId ? `/website/products/category/${categoryId}` : "/website/products"
         const params = new URLSearchParams()
@@ -521,11 +588,7 @@ export function CatalogCategoriesPage() {
     }
 
     function handleCreateProduct() {
-        if (!currentCategory || categories.length > 0) {
-            setNotice({
-                type: "error",
-                message: "No puedes crear productos directos en una categoría que contiene subcategorías.",
-            })
+        if (!currentCategory) {
             return
         }
 
@@ -535,6 +598,24 @@ export function CatalogCategoriesPage() {
             returnTo,
         })
         navigate(`/products/create?${params.toString()}`)
+    }
+
+    function handleOpenProducts() {
+        if (!currentCategory) {
+            return
+        }
+
+        window.sessionStorage.setItem(
+            `alquimia-product-category-breadcrumbs:${currentCategory.id}`,
+            JSON.stringify(breadcrumbs),
+        )
+
+        const params = new URLSearchParams({
+            categoryId: currentCategory.id,
+            returnTo: `/website/products/category/${currentCategory.id}`,
+        })
+
+        navigate(`/products?${params.toString()}`)
     }
 
     function handleOpenCategory(category: CategoryRecord) {
@@ -553,9 +634,20 @@ export function CatalogCategoriesPage() {
     }
 
     function resetFilters() {
-        setQuery("")
         setVisibilityFilter("all")
         setPage(1)
+    }
+
+    function handleOpenGlobalProduct(product: ProductSummaryResponse) {
+        const returnTo = categoryId
+            ? `/website/products/category/${categoryId}`
+            : "/website/products"
+        const params = new URLSearchParams({
+            categoryId: product.primaryCategoryId,
+            returnTo,
+        })
+
+        navigate(`/products/${product.id}/edit?${params.toString()}`)
     }
 
     async function handleConfirmDelete() {
@@ -577,6 +669,11 @@ export function CatalogCategoriesPage() {
     return (
         <section className="space-y-7 pb-6 pt-4 font-alquimia-sans sm:pt-5">
             <NoticeModal notice={notice} onClose={() => setNotice(null)} />
+            <ProductSectionSettingsModal
+                isOpen={isSectionSettingsOpen}
+                onClose={() => setIsSectionSettingsOpen(false)}
+                onNotice={(type, message) => setNotice({ type, message })}
+            />
             <CategoryImageModal category={previewCategory} onClose={() => setPreviewCategory(null)} />
             <DeleteCategoryModal
                 category={categoryToDelete}
@@ -620,11 +717,28 @@ export function CatalogCategoriesPage() {
                         </button>
                     )}
 
-                    {!isEmptyCurrentCategory && (
-                        <button type="button" onClick={handleCreateCategory} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-5 text-[14px] font-semibold text-alquimia-white shadow-md transition hover:bg-alquimia-black/90">
-                            <Plus size={16} />
-                            {currentCategory ? "Agregar subcategoría" : "Agregar categoría"}
-                        </button>
+                    {currentCategory ? (
+                        <>
+                            <button type="button" onClick={handleCreateCategory} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-alquimia-border bg-alquimia-white px-5 text-[14px] font-semibold text-alquimia-black shadow-sm transition hover:bg-alquimia-cream">
+                                <Plus size={16} />
+                                Agregar subcategoría
+                            </button>
+                            <button type="button" onClick={handleCreateProduct} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-5 text-[14px] font-semibold text-alquimia-white shadow-md transition hover:bg-alquimia-black/90">
+                                <PackagePlus size={16} />
+                                Crear producto
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <button type="button" onClick={() => setIsSectionSettingsOpen(true)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-alquimia-border bg-alquimia-white px-5 text-[13px] font-semibold text-alquimia-black shadow-sm transition hover:border-alquimia-black">
+                                <LayoutTemplate size={16} />
+                                Configurar sección WEB
+                            </button>
+                            <button type="button" onClick={handleCreateCategory} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-5 text-[14px] font-semibold text-alquimia-white shadow-md transition hover:bg-alquimia-black/90">
+                                <Plus size={16} />
+                                Agregar categoría
+                            </button>
+                        </>
                     )}
                 </div>
             </header>
@@ -641,7 +755,7 @@ export function CatalogCategoriesPage() {
                         </div>
                         <h2 className="mt-5 text-[18px] font-semibold text-alquimia-black">Esta categoría está vacía</h2>
                         <p className="mt-2 text-[13px] leading-5 text-alquimia-muted">
-                            Elige si este nivel organizará más subcategorías o si será una categoría final con productos.
+                            Puedes agregar subcategorías y también productos directos en esta misma categoría.
                         </p>
                         <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
                             <button type="button" onClick={handleCreateCategory} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-alquimia-border bg-alquimia-white px-5 text-[14px] font-semibold text-alquimia-black shadow-sm transition hover:bg-alquimia-cream">
@@ -656,20 +770,53 @@ export function CatalogCategoriesPage() {
                     </div>
                 </div>
             ) : (
-                <div className="overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-sm">
+                <div className="space-y-5">
+                    {currentCategory && (
+                        <div className="flex flex-col gap-4 rounded-2xl border border-alquimia-border bg-alquimia-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex min-w-0 items-start gap-3">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-alquimia-gold/10 text-alquimia-gold">
+                                    <PackagePlus size={20} />
+                                </div>
+                                <div className="min-w-0">
+                                    <h2 className="text-[15px] font-semibold text-alquimia-black">Productos directos</h2>
+                                    <p className="mt-1 text-[12px] leading-5 text-alquimia-muted">
+                                        {directProductCount === 0
+                                            ? "Esta categoría todavía no tiene productos asignados directamente."
+                                            : `${directProductCount} ${directProductCount === 1 ? "producto asignado" : "productos asignados"} directamente a esta categoría.`}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex shrink-0 flex-wrap gap-2">
+                                <button type="button" onClick={handleOpenProducts} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-alquimia-border bg-alquimia-white px-4 text-[13px] font-semibold text-alquimia-black transition hover:bg-alquimia-cream">
+                                    <Eye size={15} />
+                                    Ver productos
+                                </button>
+                                <button type="button" onClick={handleCreateProduct} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-4 text-[13px] font-semibold text-alquimia-white transition hover:bg-alquimia-black/90">
+                                    <Plus size={15} />
+                                    Agregar producto
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {categories.length > 0 && (
+                    <div className="overflow-hidden rounded-2xl border border-alquimia-border bg-alquimia-white shadow-sm">
                     <div className="flex flex-col gap-4 border-b border-alquimia-border p-5 xl:flex-row xl:items-center xl:justify-between">
                         <div className="relative w-full xl:w-80">
-                            <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-alquimia-black" />
+                            <Search
+                                size={17}
+                                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-alquimia-black"
+                            />
                             <input
                                 type="search"
                                 value={query}
-                                onChange={(event) => { setQuery(event.target.value); setPage(1) }}
-                                placeholder={currentCategory ? "Buscar subcategoría" : "Buscar categoría"}
+                                onChange={(event) => setQuery(event.target.value)}
+                                placeholder="Buscar por nombre o código"
                                 className="h-10 w-full rounded-xl border border-alquimia-border bg-alquimia-soft px-4 pl-11 text-[13px] text-alquimia-black outline-none transition placeholder:text-alquimia-muted focus:border-alquimia-black"
                             />
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                             {(["all", "visible", "hidden"] as const).map((item) => (
                                 <button
                                     key={item}
@@ -689,7 +836,111 @@ export function CatalogCategoriesPage() {
                         </div>
                     </div>
 
-                    {visibleCategories.length === 0 ? (
+                    {globalSearch ? (
+                        <div className="divide-y divide-alquimia-border">
+                            {globalSearch.length < 2 ? (
+                                <div className="px-5 py-10 text-center text-[13px] text-alquimia-muted">
+                                    Escribe al menos 2 letras para buscar categorías y productos.
+                                </div>
+                            ) : isGlobalSearching ? (
+                                <div className="flex items-center justify-center gap-3 px-5 py-10 text-[13px] font-semibold text-alquimia-black">
+                                    <LoaderCircle size={18} className="animate-spin text-alquimia-gold" />
+                                    Buscando en todo el catálogo...
+                                </div>
+                            ) : globalSearchError ? (
+                                <div className="px-5 py-10 text-center">
+                                    <p className="text-[13px] font-semibold text-alquimia-danger">
+                                        No se pudo realizar la búsqueda.
+                                    </p>
+                                    <p className="mt-1 text-[12px] text-alquimia-muted">
+                                        {globalSearchError}
+                                    </p>
+                                </div>
+                            ) : globalResultTotal === 0 ? (
+                                <div className="px-5 py-10 text-center">
+                                    <Search size={25} className="mx-auto text-alquimia-gold" />
+                                    <p className="mt-3 text-[14px] font-semibold text-alquimia-black">
+                                        No encontramos “{globalSearch}”
+                                    </p>
+                                    <p className="mt-1 text-[12px] text-alquimia-muted">
+                                        Prueba con otro nombre o código.
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    {globalCategories.length > 0 ? (
+                                        <section>
+                                            <div className="flex items-center justify-between bg-alquimia-soft px-5 py-3 text-[12px] font-bold uppercase text-alquimia-black">
+                                                <span>Categorías</span>
+                                                <span>{globalCategoryTotal}</span>
+                                            </div>
+                                            <div className="divide-y divide-alquimia-border">
+                                                {globalCategories.map((category) => (
+                                                    <button
+                                                        key={category.id}
+                                                        type="button"
+                                                        onClick={() => handleOpenCategory(category)}
+                                                        className="group flex w-full items-center gap-3 px-5 py-3 text-left transition hover:bg-alquimia-cream/50"
+                                                    >
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-alquimia-border bg-alquimia-soft text-alquimia-muted">
+                                                            <FolderOpen size={17} />
+                                                        </div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="truncate text-[13px] font-semibold text-alquimia-black">
+                                                                {getCategoryName(category)}
+                                                            </p>
+                                                            <p className="mt-0.5 truncate text-[11px] text-alquimia-muted">
+                                                                {category.parentName
+                                                                    ? `Dentro de ${category.parentName}`
+                                                                    : "Categoría principal"}
+                                                            </p>
+                                                        </div>
+                                                        <ChevronRight size={16} className="text-alquimia-muted transition group-hover:translate-x-0.5" />
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </section>
+                                    ) : null}
+
+                                    {globalProducts.length > 0 ? (
+                                        <section>
+                                            <div className="flex items-center justify-between bg-alquimia-soft px-5 py-3 text-[12px] font-bold uppercase text-alquimia-black">
+                                                <span>Productos</span>
+                                                <span>{globalProductTotal}</span>
+                                            </div>
+                                            <div className="divide-y divide-alquimia-border">
+                                                {globalProducts.map((product) => (
+                                                    <button
+                                                        key={product.id}
+                                                        type="button"
+                                                        onClick={() => handleOpenGlobalProduct(product)}
+                                                        className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 text-left transition hover:bg-alquimia-cream/50 sm:grid-cols-[minmax(0,1fr)_120px_110px_auto]"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="truncate text-[13px] font-semibold text-alquimia-black">
+                                                                {product.name}
+                                                            </p>
+                                                            <p className="mt-0.5 truncate text-[11px] text-alquimia-muted">
+                                                                {product.primaryCategoryName || "Sin categoría"}
+                                                                {product.sku ? ` · ${product.sku}` : ""}
+                                                            </p>
+                                                        </div>
+                                                        <p className="hidden text-[12px] font-semibold text-alquimia-black sm:block">
+                                                            {formatProductPrice(product)}
+                                                        </p>
+                                                        <span className={`hidden w-fit rounded-full px-2.5 py-1 text-[10px] font-semibold sm:inline-flex ${productStatusClasses[product.status]}`}>
+                                                            {productStatusLabels[product.status]}
+                                                        </span>
+                                                        <ChevronRight size={16} className="text-alquimia-muted transition group-hover:translate-x-0.5" />
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </section>
+                                    ) : null}
+                                </>
+                            )}
+                        </div>
+                    ) : visibleCategories.length === 0 ? (
                         <div className="flex min-h-[300px] items-center justify-center px-5 py-10 text-center">
                             <div>
                                 <FolderOpen size={29} className="mx-auto text-alquimia-gold" />
@@ -744,7 +995,7 @@ export function CatalogCategoriesPage() {
                         </>
                     )}
 
-                    {filteredCategories.length > 0 && (
+                    {!globalSearch && filteredCategories.length > 0 && (
                         <footer className="flex flex-col gap-4 border-t border-alquimia-border px-5 py-4 text-[13px] font-semibold text-alquimia-black lg:flex-row lg:items-center lg:justify-between">
                             <p>
                                 Mostrando {firstVisible} a {lastVisible} de {filteredCategories.length}{" "}
@@ -800,6 +1051,8 @@ export function CatalogCategoriesPage() {
                                 </button>
                             </div>
                         </footer>
+                    )}
+                </div>
                     )}
                 </div>
             )}

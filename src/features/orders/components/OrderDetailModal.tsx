@@ -25,6 +25,7 @@ interface OrderDetailModalProps {
     isLoading: boolean
     error: string
     onRetry?: () => void
+    onEditPayment?: (order: OrderRecord) => void
     onClose: () => void
 }
 
@@ -144,6 +145,7 @@ export function OrderDetailModal({
     isLoading,
     error,
     onRetry,
+    onEditPayment,
     onClose,
 }: OrderDetailModalProps) {
     useEffect(() => {
@@ -178,13 +180,13 @@ export function OrderDetailModal({
     if (!isOpen) return null
 
     const totalItems =
-        order?.items.reduce(
+        order?.items?.reduce(
             (total, item) => total + item.quantity,
             0,
         ) ?? 0
 
     const itemNotes =
-        order?.items.filter((item) =>
+        order?.items?.filter((item) =>
             Boolean(item.specialNotes?.trim()),
         ) ?? []
 
@@ -484,7 +486,7 @@ export function OrderDetailModal({
                                 </header>
 
                                 <div className="divide-y divide-alquimia-border">
-                                    {order.items.map(
+                                    {(order.items ?? []).map(
                                         (item) => (
                                             <div
                                                 key={item.id}
@@ -734,7 +736,16 @@ export function OrderDetailModal({
                     )}
                 </div>
 
-                <footer className="flex justify-end border-t border-alquimia-border p-5">
+                <footer className="flex flex-col-reverse gap-3 border-t border-alquimia-border p-5 sm:flex-row sm:justify-end">
+                    {order && onEditPayment ? (
+                        <button
+                            type="button"
+                            onClick={() => onEditPayment(order)}
+                            className="h-11 rounded-xl border border-alquimia-border px-5 text-sm font-medium text-alquimia-black transition hover:bg-alquimia-soft"
+                        >
+                            Actualizar pago
+                        </button>
+                    ) : null}
                     <button
                         type="button"
                         onClick={onClose}

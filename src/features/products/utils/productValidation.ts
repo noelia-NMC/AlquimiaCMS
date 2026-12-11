@@ -11,10 +11,11 @@ export interface ProductValidationResult {
 }
 
 export const PRODUCT_IMAGE_MAX_SIZE = 20 * 1024 * 1024
-export const PRODUCT_VIDEO_MAX_SIZE = 15 * 1024 * 1024
+export const PRODUCT_VIDEO_MAX_SIZE = 200 * 1024 * 1024
 
 export const PRODUCT_IMAGE_TYPES = [
     "image/jpeg",
+    "image/jpg",
     "image/png",
     "image/webp",
     "image/gif",
@@ -81,7 +82,7 @@ export function validateProductMediaFile(file: File, label = "El archivo") {
     }
 
     if (file.size > PRODUCT_VIDEO_MAX_SIZE) {
-        return `${label} de video no debe superar los 15 MB.`
+        return `${label} de video no debe superar los 200 MB.`
     }
 
     return null

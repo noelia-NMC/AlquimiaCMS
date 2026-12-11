@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, X } from "lucide-react"
+import { CheckCircle2, XCircle } from "lucide-react"
 import { useEffect } from "react"
 
 interface OrderMessageModalProps {
@@ -34,49 +34,45 @@ export function OrderMessageModal({
 
     if (!isOpen) return null
 
-    const Icon = type === "success" ? CircleCheck : CircleAlert
+    const isSuccess = type === "success"
 
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-alquimia-black/40 px-4">
-            <section className="w-full max-w-md rounded-2xl bg-alquimia-white p-6 shadow-xl">
-                <div className="flex items-start justify-between gap-4">
-                    <div
-                        className={`flex h-12 w-12 items-center justify-center rounded-xl ${
-                            type === "success"
-                                ? "bg-emerald-100 text-emerald-700"
-                                : "bg-red-100 text-red-700"
-                        }`}
-                    >
-                        <Icon className="h-5 w-5" />
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Cerrar"
-                        className="rounded-xl p-2 text-alquimia-black transition hover:bg-alquimia-soft"
-                    >
-                        <X className="h-5 w-5" />
-                    </button>
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-alquimia-black/35 px-4">
+            <section
+                aria-label={title}
+                className="w-full max-w-sm rounded-2xl bg-alquimia-white px-6 py-6 text-center shadow-2xl"
+            >
+                <div
+                    className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
+                        isSuccess
+                            ? "bg-alquimia-success/10 text-alquimia-success"
+                            : "bg-alquimia-danger/10 text-alquimia-danger"
+                    }`}
+                >
+                    {isSuccess ? (
+                        <CheckCircle2 size={26} />
+                    ) : (
+                        <XCircle size={26} />
+                    )}
                 </div>
 
-                <h2 className="mt-5 text-xl font-semibold text-alquimia-black">
-                    {title}
+                <h2 className="mt-4 text-lg font-semibold text-alquimia-black">
+                    {isSuccess
+                        ? "Acción completada"
+                        : "No se pudo completar"}
                 </h2>
 
-                <p className="mt-2 text-sm leading-6 text-alquimia-gray">
+                <p className="mt-2 text-[13px] leading-5 text-alquimia-muted">
                     {message}
                 </p>
 
-                <div className="mt-6 flex justify-end">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="h-11 rounded-xl bg-alquimia-black px-5 text-sm font-medium text-alquimia-white transition hover:bg-alquimia-black/90"
-                    >
-                        Aceptar
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    onClick={onClose}
+                    className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-alquimia-black px-5 text-[13px] font-semibold text-alquimia-white transition hover:bg-alquimia-black/90"
+                >
+                    Aceptar
+                </button>
             </section>
         </div>
     )

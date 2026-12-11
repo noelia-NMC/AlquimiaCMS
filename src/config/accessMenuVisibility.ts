@@ -1,6 +1,12 @@
 import type { CmsMenu } from "../features/roles/types/role.types"
 
-export const CMS_MENU_SECTION_ORDER = ["Página web", "App", "General", "Otros"] as const
+export const CMS_MENU_SECTION_ORDER = [
+    "Página web",
+    "Settings",
+    "App",
+    "General",
+    "Otros",
+] as const
 
 function normalizeMenuText(value: string | null | undefined) {
     return (value ?? "")
@@ -21,6 +27,8 @@ function resolveCmsMenuSection(menu: CmsMenu) {
         "rol",
         "the alchemist",
         "alchemist",
+        "contacto",
+        "contacto web",
     ])
 
     const appTitles = new Set([
@@ -29,25 +37,66 @@ function resolveCmsMenuSection(menu: CmsMenu) {
         "loyalty",
         "clientes",
         "cliente",
+        "mayoristas",
+        "mayorista",
         "empresas",
         "empresa",
+        "onboarding app",
+        "onboarding",
+        "contenido onboarding",
+    ])
+
+    const settingsTitles = new Set([
+        "secciones",
+        "seccion",
+        "sections",
+        "section",
+        "cards",
+        "card",
+        "tarjetas",
+        "tarjeta",
+        "type groups",
+        "type group",
+        "grupos de tipos",
+        "grupo de tipos",
     ])
 
     const websiteTitles = new Set([
         "dashboard",
         "paginas",
         "pagina",
-        "secciones",
-        "seccion",
-        "cards",
-        "card",
-        "type groups",
-        "type group",
         "productos",
         "producto",
         "productores",
         "productor",
+        "academy",
+        "academia",
+        "cursos",
+        "curso",
+        "eventos",
+        "evento",
+        "events",
+        "event",
+        "formularios web",
+        "formularios",
+        "recepcion de formularios",
+        "solicitudes web",
     ])
+
+    if (
+        settingsTitles.has(title) ||
+        path.startsWith("/sections") ||
+        path.startsWith("/cards") ||
+        path.startsWith("/type-groups") ||
+        path.startsWith("/web/sections") ||
+        path.startsWith("/web/cards") ||
+        path.startsWith("/web/type-groups") ||
+        path.startsWith("/website/sections") ||
+        path.startsWith("/website/cards") ||
+        path.startsWith("/website/type-groups")
+    ) {
+        return "Settings"
+    }
 
     if (
         generalTitles.has(title) ||
@@ -55,7 +104,9 @@ function resolveCmsMenuSection(menu: CmsMenu) {
         path.startsWith("/roles/") ||
         path.startsWith("/users") ||
         path.startsWith("/usuarios") ||
-        path.includes("the-alchemist")
+        path.includes("the-alchemist") ||
+        path.includes("site/contact") ||
+        path.startsWith("/web/contact")
     ) {
         return "General"
     }
@@ -65,7 +116,9 @@ function resolveCmsMenuSection(menu: CmsMenu) {
         path.startsWith("/app/orders") ||
         path.startsWith("/app/loyalty") ||
         path.startsWith("/app/customers") ||
-        path.startsWith("/app/companies")
+        path.startsWith("/app/companies") ||
+        path.startsWith("/app/onboarding") ||
+        path.includes("cms/app/onboarding")
     ) {
         return "App"
     }
@@ -75,7 +128,13 @@ function resolveCmsMenuSection(menu: CmsMenu) {
         path.startsWith("/website") ||
         path.startsWith("/web") ||
         path.startsWith("/products") ||
-        path.startsWith("/producers")
+        path.startsWith("/producers") ||
+        path.startsWith("/academy") ||
+        path.startsWith("/events") ||
+        path.startsWith("/eventos") ||
+        path.includes("site/activities") ||
+        path.startsWith("/form-submissions") ||
+        path.includes("site/form-submissions")
     ) {
         return "Página web"
     }
@@ -88,6 +147,14 @@ function resolveCmsMenuSection(menu: CmsMenu) {
 
     if (backendSection === "general") {
         return "General"
+    }
+
+    if (
+        backendSection === "settings" ||
+        backendSection === "configuracion" ||
+        backendSection === "configuraciones"
+    ) {
+        return "Settings"
     }
 
     if (

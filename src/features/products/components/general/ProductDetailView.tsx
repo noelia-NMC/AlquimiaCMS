@@ -19,6 +19,7 @@ import { ProductRelatedSection } from "./ProductRelatedSection";
 import { ProductSecondaryCategoriesSection } from "./ProductSecondaryCategoriesSection";
 import { ProductTabs, type ProductTab } from "./ProductTabs";
 import { ProductVariantsSection } from "./ProductVariantsSection";
+import { ProductWebDetailSection } from "./ProductWebDetailSection";
 
 type ProductsManagement = ReturnType<typeof useProductsManagement>;
 
@@ -195,6 +196,7 @@ export function ProductDetailView({ management }: ProductDetailViewProps) {
       !selectedProductId ||
       currentTab === "general" ||
       currentTab === "media" ||
+      currentTab === "web-detail" ||
       loadedTabsRef.current.has(currentTab)
     ) {
       return;
@@ -542,6 +544,23 @@ export function ProductDetailView({ management }: ProductDetailViewProps) {
       );
     }
 
+    if (currentTab === "web-detail") {
+      const producerName =
+        producers.find((producer) => producer.id === draft.producerId)?.name ??
+        "";
+
+      return (
+        <ProductWebDetailSection
+          isCreating={isCreating}
+          productId={selectedProductId}
+          productName={productName}
+          producerName={producerName}
+          onNotice={(type, message) => management.setNotice({ type, message })}
+          getErrorMessage={management.getProductErrorMessage}
+        />
+      );
+    }
+
     return (
       <ProductLoyaltySection
         isCreating={isCreating}
@@ -726,6 +745,7 @@ export function ProductDetailView({ management }: ProductDetailViewProps) {
           attributes: isCreating,
           offers: isCreating,
           related: isCreating,
+          "web-detail": isCreating,
           loyalty: isCreating,
         }}
       />

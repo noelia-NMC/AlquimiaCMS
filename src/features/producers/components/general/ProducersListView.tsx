@@ -7,6 +7,7 @@ import {
     Edit2,
     Eye,
     ImageIcon,
+    LayoutTemplate,
     Plus,
     Search,
     Trash2,
@@ -18,7 +19,9 @@ import type {
     ProducerNotice,
 } from "../../hooks/useProducersManagement"
 import type { ProducerImage, ProducerRecord } from "../../types/producer.types"
+import { OptimizedImage } from "../../../../components/common/OptimizedImage"
 import { ProducerStatusBadge } from "./ProducerStatusBadge"
+import { ProducerSectionSettingsModal } from "./ProducerSectionSettingsModal"
 
 interface ProducersListViewProps {
     producers: ProducerRecord[]
@@ -31,6 +34,7 @@ interface ProducersListViewProps {
     isLoading: boolean
     isSaving: boolean
     notice: ProducerNotice | null
+    onNotice: (notice: ProducerNotice) => void
     onCloseNotice: () => void
     onQueryChange: (value: string) => void
     onFilterChange: (value: ProducerFilter) => void
@@ -186,9 +190,10 @@ function ProducerImagePreview({
                 onClick={() => setIsOpen(true)}
                 className="group relative h-12 w-12 overflow-hidden rounded-xl border border-alquimia-border bg-alquimia-soft"
             >
-                <img
+                <OptimizedImage
                     src={image.url}
                     alt={name}
+                    wrapperClassName="h-full w-full"
                     className="h-full w-full object-cover transition group-hover:scale-105"
                 />
 
@@ -238,6 +243,7 @@ export function ProducersListView({
     isLoading,
     isSaving,
     notice,
+    onNotice,
     onCloseNotice,
     onQueryChange,
     onFilterChange,
@@ -249,6 +255,7 @@ export function ProducersListView({
 }: ProducersListViewProps) {
     const [producerToDelete, setProducerToDelete] =
         useState<ProducerRecord | null>(null)
+    const [isSectionSettingsOpen, setIsSectionSettingsOpen] = useState(false)
 
     const startIndex = totalCount > 0 ? (page - 1) * pageSize + 1 : 0
     const endIndex =
@@ -270,6 +277,12 @@ export function ProducersListView({
         <section className="space-y-7 font-alquimia-sans">
             <ProducerNoticeModal notice={notice} onClose={onCloseNotice} />
 
+            <ProducerSectionSettingsModal
+                isOpen={isSectionSettingsOpen}
+                onClose={() => setIsSectionSettingsOpen(false)}
+                onNotice={onNotice}
+            />
+
             {producerToDelete && (
                 <DeleteConfirmModal
                     producer={producerToDelete}
@@ -290,14 +303,25 @@ export function ProducersListView({
                     </h1>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={onCreate}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-5 text-[14px] font-semibold text-alquimia-white shadow-md transition hover:bg-alquimia-black/90"
-                >
-                    <Plus size={16} />
-                    Crear productor
-                </button>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                    <button
+                        type="button"
+                        onClick={() => setIsSectionSettingsOpen(true)}
+                        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-alquimia-border bg-alquimia-white px-5 text-[13px] font-semibold text-alquimia-black shadow-sm transition hover:border-alquimia-black"
+                    >
+                        <LayoutTemplate size={16} />
+                        Configurar sección WEB
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={onCreate}
+                        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-alquimia-black px-5 text-[14px] font-semibold text-alquimia-white shadow-md transition hover:bg-alquimia-black/90"
+                    >
+                        <Plus size={16} />
+                        Crear productor
+                    </button>
+                </div>
             </header>
 
             <div className="flex justify-center">

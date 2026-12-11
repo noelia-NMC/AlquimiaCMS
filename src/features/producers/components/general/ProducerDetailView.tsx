@@ -14,10 +14,13 @@ import type {
     ProducerStatus,
 } from "../../types/producer.types"
 import { ProducerDropzone } from "./ProducerDropzone"
+import { ProducerGalleryEditor } from "./ProducerGalleryEditor"
 import { ProducerLanguageSelector } from "./ProducerLanguageSelector"
+import { ProducerProductsSection } from "./ProducerProductsSection"
 import { ProducerStatusBadge } from "./ProducerStatusBadge"
 
 interface ProducerDetailViewProps {
+    producerId: string | null
     draft: ProducerPayload
     language: ProducerLanguage
     isCreating: boolean
@@ -26,6 +29,7 @@ interface ProducerDetailViewProps {
     isLanguageOpen: boolean
     error: string
     notice: ProducerNotice | null
+    onNotice: (notice: ProducerNotice) => void
     onNoticeClose: () => void
     onBack: () => void
     onDraftChange: (
@@ -53,8 +57,17 @@ interface ProducerDetailViewProps {
     onToggleActions: () => void
     onLanguageToggle: () => void
     onLanguageSelect: (language: ProducerLanguage) => void
-    onMainImageChange: (file: File | null) => void
-    onBannerImageChange: (file: File | null) => void
+    onMediaChange: (
+        field:
+            | "mainImage"
+            | "profileImage"
+            | "bannerImage"
+            | "farmImage"
+            | "storyVideo",
+        file: File | null,
+    ) => void
+    onGalleryImagesAdd: (files: File[]) => void
+    onGalleryImageRemove: (index: number) => void
 }
 
 function ProducerNoticeModal({
@@ -104,6 +117,7 @@ function ProducerNoticeModal({
 }
 
 export function ProducerDetailView({
+    producerId,
     draft,
     language,
     isCreating,
@@ -112,6 +126,7 @@ export function ProducerDetailView({
     isLanguageOpen,
     error,
     notice,
+    onNotice,
     onNoticeClose,
     onBack,
     onDraftChange,
@@ -123,11 +138,13 @@ export function ProducerDetailView({
     onToggleActions,
     onLanguageToggle,
     onLanguageSelect,
-    onMainImageChange,
-    onBannerImageChange,
+    onMediaChange,
+    onGalleryImagesAdd,
+    onGalleryImageRemove,
 }: ProducerDetailViewProps) {
     const languageLabel = language === "es" ? "Español" : "Inglés base"
     const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
+    const [isAdditionalMediaOpen, setIsAdditionalMediaOpen] = useState(false)
 
     return (
         <section className="relative space-y-5 font-alquimia-sans">
@@ -431,7 +448,7 @@ export function ProducerDetailView({
                                 />
                             </label>
 
-                            <label className="block md:col-span-2">
+                            <label className="block">
                                 <span className="text-[13px] font-medium text-alquimia-black">
                                     País
                                 </span>
@@ -446,6 +463,75 @@ export function ProducerDetailView({
                                     className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
                                 />
                             </label>
+
+                            <label className="block">
+                                <span className="text-[13px] font-medium text-alquimia-black">
+                                    Altura de la finca (msnm)
+                                </span>
+
+                                <input
+                                    type="number"
+                                    min={0}
+                                    step={1}
+                                    value={draft.altitudeMasl}
+                                    onChange={(event) =>
+                                        onDraftChange(
+                                            "altitudeMasl",
+                                            event.target.value,
+                                        )
+                                    }
+                                    placeholder="Ej. 1750"
+                                    className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                />
+                            </label>
+
+                            {isAdvancedOpen && (
+                                <>
+                                    <label className="block rounded-lg border border-alquimia-border bg-alquimia-soft/50 p-4">
+                                        <span className="text-[13px] font-medium text-alquimia-black">
+                                            Latitud
+                                        </span>
+
+                                        <input
+                                            type="number"
+                                            min={-90}
+                                            max={90}
+                                            step="any"
+                                            value={draft.latitude}
+                                            onChange={(event) =>
+                                                onDraftChange(
+                                                    "latitude",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder="Ej. -15.906575"
+                                            className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                        />
+                                    </label>
+
+                                    <label className="block rounded-lg border border-alquimia-border bg-alquimia-soft/50 p-4">
+                                        <span className="text-[13px] font-medium text-alquimia-black">
+                                            Longitud
+                                        </span>
+
+                                        <input
+                                            type="number"
+                                            min={-180}
+                                            max={180}
+                                            step="any"
+                                            value={draft.longitude}
+                                            onChange={(event) =>
+                                                onDraftChange(
+                                                    "longitude",
+                                                    event.target.value,
+                                                )
+                                            }
+                                            placeholder="Ej. -67.379844"
+                                            className="mt-2 h-10 w-full rounded-md border border-alquimia-border bg-alquimia-white px-3 text-[13px] text-alquimia-black outline-none transition focus:border-alquimia-black"
+                                        />
+                                    </label>
+                                </>
+                            )}
                         </div>
                     </div>
 
@@ -503,23 +589,88 @@ export function ProducerDetailView({
                         </h2>
 
                         <p className="mt-1 text-[12px] text-alquimia-muted">
-                            Selecciona las imágenes y revisa la vista previa antes de guardar.
+                            Agrega la portada y el retrato que se utilizarán en la web.
                         </p>
 
                         <div className="mt-4 grid gap-4 md:grid-cols-2">
                             <ProducerDropzone
-                                label="Imagen de perfil"
+                                label="Imagen principal"
                                 image={draft.mainImage}
-                                onChange={onMainImageChange}
+                                onChange={(file) =>
+                                    onMediaChange("mainImage", file)
+                                }
                             />
 
                             <ProducerDropzone
-                                label="Banner"
-                                image={draft.bannerImage}
-                                onChange={onBannerImageChange}
+                                label="Imagen de perfil"
+                                image={draft.profileImage}
+                                onChange={(file) =>
+                                    onMediaChange("profileImage", file)
+                                }
                             />
                         </div>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setIsAdditionalMediaOpen((current) => !current)
+                            }
+                            className="mt-4 flex w-full items-center justify-between rounded-md border border-alquimia-border bg-alquimia-soft/50 px-4 py-3 text-left text-[13px] font-semibold text-alquimia-black transition hover:border-alquimia-black"
+                        >
+                            <span>
+                                Banner, finca, galería y video de historia
+                            </span>
+                            <ChevronDown
+                                size={16}
+                                className={`transition ${
+                                    isAdditionalMediaOpen ? "rotate-180" : ""
+                                }`}
+                            />
+                        </button>
+
+                        {isAdditionalMediaOpen && (
+                            <div className="mt-4 space-y-5 border-t border-alquimia-border pt-4">
+                                <div className="grid gap-4 md:grid-cols-2">
+                                    <ProducerDropzone
+                                        label="Banner"
+                                        image={draft.bannerImage}
+                                        onChange={(file) =>
+                                            onMediaChange("bannerImage", file)
+                                        }
+                                    />
+
+                                    <ProducerDropzone
+                                        label="Imagen de la finca"
+                                        image={draft.farmImage}
+                                        onChange={(file) =>
+                                            onMediaChange("farmImage", file)
+                                        }
+                                    />
+                                </div>
+
+                                <ProducerGalleryEditor
+                                    images={draft.galleryImages}
+                                    onAdd={onGalleryImagesAdd}
+                                    onRemove={onGalleryImageRemove}
+                                />
+
+                                <ProducerDropzone
+                                    label="Video de historia"
+                                    image={draft.storyVideo}
+                                    mediaType="video"
+                                    onChange={(file) =>
+                                        onMediaChange("storyVideo", file)
+                                    }
+                                />
+                            </div>
+                        )}
                     </div>
+
+                    <ProducerProductsSection
+                        producerId={producerId}
+                        producerName={draft.name.en || draft.name.es}
+                        onNotice={onNotice}
+                    />
                 </div>
 
                 <aside className="space-y-5">

@@ -3,6 +3,11 @@ import type {
     ProducerImage,
     ProducerPayload,
     ProducerRecord,
+    ProducerMediaRole,
+    ProducerProductRecord,
+    ProducerProductsPage,
+    ProducerSectionSettings,
+    ProducerSectionSettingsPayload,
     ProducerStatus,
 } from "../types/producer.types"
 
@@ -34,6 +39,8 @@ interface CmsMediaAsset {
     sizeBytes?: number
     width?: number
     height?: number
+    durationSeconds?: number
+    posterUrl?: string
     altText?: string
     caption?: string
 }
@@ -68,6 +75,9 @@ interface CmsProducerDetail extends CmsProducerSummary {
     description?: string
     story?: string
     city?: string
+    altitudeMasl?: number
+    latitude?: number
+    longitude?: number
     websiteUrl?: string
     instagramUrl?: string
     translations?: Array<{
@@ -92,7 +102,22 @@ interface CmsProducerDetail extends CmsProducerSummary {
     updatedBy?: string
 }
 
-export type ProducerMediaRole = "PROFILE_IMAGE" | "BANNER_IMAGE"
+interface CmsProducerProduct {
+    id: string
+    primaryCategorySlug?: string
+    primaryCategoryName?: string
+    producerId?: string | null
+    producerName?: string | null
+    slug?: string
+    sku?: string | null
+    name?: string
+    productType?: string
+    status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+    regularPrice?: number
+    currencyCode?: string
+    inventoryQuantity?: number
+    displayOrder?: number
+}
 
 export interface ProducerListParams {
     search?: string
@@ -101,6 +126,24 @@ export interface ProducerListParams {
     page?: number
     size?: number
     sortBy?: string
+    sortDir?: "asc" | "desc"
+}
+
+export interface ProducerProductListParams {
+    search?: string
+    status?: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+    productType?: string
+    isFeatured?: boolean
+    page?: number
+    size?: number
+    sortBy?:
+        | "displayOrder"
+        | "name"
+        | "regularPrice"
+        | "inventoryQuantity"
+        | "createdAt"
+        | "updatedAt"
+        | "publishedAt"
     sortDir?: "asc" | "desc"
 }
 
@@ -145,6 +188,9 @@ function mapMediaAsset(mediaItem?: CmsProducerMedia | null): ProducerImage | nul
     return {
         id: mediaItem?.id,
         mediaAssetId: media.id,
+        mediaRole: mediaItem?.mediaRole as ProducerMediaRole | undefined,
+        mediaType: media.mediaType === "VIDEO" ? "VIDEO" : "IMAGE",
+        displayOrder: mediaItem?.displayOrder ?? 0,
         name:
             media.originalFileName ||
             media.fileName ||
@@ -158,38 +204,47 @@ function mapMediaAsset(mediaItem?: CmsProducerMedia | null): ProducerImage | nul
             ? `${Math.max(1, Math.round(media.sizeBytes / 1024))} kB`
             : "Tamaño no disponible",
         url: media.url,
+        posterUrl: media.posterUrl,
     }
 }
 
-function getMainImage(
+function getMediaByRole(
     producer: CmsProducerSummary | CmsProducerDetail,
+    role: ProducerMediaRole,
 ): ProducerImage | null {
     if ("mediaItems" in producer) {
-        const profileImage = producer.mediaItems?.find(
-            (item) => item.mediaRole === "PROFILE_IMAGE",
-        )
-        const legacyMainImage = producer.mediaItems?.find(
-            (item) => item.mediaRole === "MAIN_IMAGE",
+        const mediaItem = producer.mediaItems?.find(
+            (item) => item.isActive !== false && item.mediaRole === role,
         )
 
-        return mapMediaAsset(profileImage || legacyMainImage)
+        return mapMediaAsset(mediaItem)
     }
 
-    return mapMediaAsset(producer.mainMedia)
+    if (
+        role === "MAIN_IMAGE" ||
+        (role === "PROFILE_IMAGE" && producer.mainMedia?.mediaRole === role)
+    ) {
+        return mapMediaAsset(producer.mainMedia)
+    }
+
+    return null
 }
 
-function getBannerImage(
+function getGalleryImages(
     producer: CmsProducerSummary | CmsProducerDetail,
-): ProducerImage | null {
+): ProducerImage[] {
     if (!("mediaItems" in producer)) {
-        return null
+        return []
     }
 
-    const bannerImage = producer.mediaItems?.find(
-        (item) => item.mediaRole === "BANNER_IMAGE",
-    )
-
-    return mapMediaAsset(bannerImage)
+    return (producer.mediaItems || [])
+        .filter(
+            (item) =>
+                item.isActive !== false && item.mediaRole === "GALLERY_IMAGE",
+        )
+        .sort((first, second) => first.displayOrder - second.displayOrder)
+        .map(mapMediaAsset)
+        .filter((image): image is ProducerImage => image !== null)
 }
 
 function mapProducerFromApi(
@@ -244,6 +299,18 @@ function mapProducerFromApi(
             en: producer.country || "",
             es: spanishTranslation?.country || "",
         },
+        altitudeMasl:
+            "altitudeMasl" in producer && producer.altitudeMasl !== undefined
+                ? String(producer.altitudeMasl)
+                : "",
+        latitude:
+            "latitude" in producer && producer.latitude !== undefined
+                ? String(producer.latitude)
+                : "",
+        longitude:
+            "longitude" in producer && producer.longitude !== undefined
+                ? String(producer.longitude)
+                : "",
         websiteUrl:
             "websiteUrl" in producer ? producer.websiteUrl || "" : "",
         instagramUrl:
@@ -251,10 +318,38 @@ function mapProducerFromApi(
         displayOrder: String(producer.displayOrder ?? 0),
         isActive: producer.isActive,
         status: mapStatusFromApi(producer.isPublished, producer.publishedAt),
-        mainImage: getMainImage(producer),
-        bannerImage: getBannerImage(producer),
+        mainImage:
+            "mediaItems" in producer
+                ? getMediaByRole(producer, "MAIN_IMAGE")
+                : mapMediaAsset(producer.mainMedia),
+        profileImage: getMediaByRole(producer, "PROFILE_IMAGE"),
+        bannerImage: getMediaByRole(producer, "BANNER_IMAGE"),
+        farmImage: getMediaByRole(producer, "FARM_IMAGE"),
+        storyVideo: getMediaByRole(producer, "STORY_VIDEO"),
+        galleryImages: getGalleryImages(producer),
         createdAt: formatDate(producer.createdAt),
         updatedAt: formatDate(producer.updatedAt),
+    }
+}
+
+function mapProducerProductFromApi(
+    product: CmsProducerProduct,
+): ProducerProductRecord {
+    return {
+        id: product.id,
+        primaryCategorySlug: product.primaryCategorySlug || "",
+        primaryCategoryName: product.primaryCategoryName || "Sin categoría",
+        producerId: product.producerId ?? null,
+        producerName: product.producerName ?? null,
+        slug: product.slug || "",
+        sku: product.sku ?? null,
+        name: product.name || "Producto sin nombre",
+        productType: product.productType || "STANDARD",
+        status: product.status || "DRAFT",
+        regularPrice: Number(product.regularPrice ?? 0),
+        currencyCode: product.currencyCode || "BOB",
+        inventoryQuantity: Number(product.inventoryQuantity ?? 0),
+        displayOrder: Number(product.displayOrder ?? 0),
     }
 }
 
@@ -270,6 +365,11 @@ function createProducerRequest(payload: ProducerPayload) {
         department: payload.department.en,
         city: payload.city.en,
         country: payload.country.en,
+        altitudeMasl: payload.altitudeMasl
+            ? Number(payload.altitudeMasl)
+            : undefined,
+        latitude: payload.latitude ? Number(payload.latitude) : undefined,
+        longitude: payload.longitude ? Number(payload.longitude) : undefined,
         websiteUrl: payload.websiteUrl,
         instagramUrl: payload.instagramUrl,
         displayOrder: Number(payload.displayOrder || 0),
@@ -292,7 +392,10 @@ function createProducerTranslationRequest(payload: ProducerPayload) {
     }
 }
 
-async function uploadProducerMediaAsset(file: File) {
+async function uploadProducerMediaAsset(
+    file: File,
+    mediaRole: ProducerMediaRole,
+) {
     const formData = new FormData()
     formData.append("file", file)
 
@@ -302,6 +405,14 @@ async function uploadProducerMediaAsset(file: File) {
         {
             headers: {
                 "Content-Type": "multipart/form-data",
+            },
+            params: {
+                folder:
+                    mediaRole === "GALLERY_IMAGE"
+                        ? "producers/gallery"
+                        : mediaRole === "STORY_VIDEO"
+                            ? "producers/videos"
+                            : "producers",
             },
         },
     )
@@ -321,13 +432,20 @@ export function mapProducerToPayload(producer: ProducerRecord): ProducerPayload 
         department: producer.department,
         city: producer.city,
         country: producer.country,
+        altitudeMasl: producer.altitudeMasl,
+        latitude: producer.latitude,
+        longitude: producer.longitude,
         websiteUrl: producer.websiteUrl,
         instagramUrl: producer.instagramUrl,
         displayOrder: producer.displayOrder,
         isActive: producer.isActive,
         status: producer.status,
         mainImage: producer.mainImage,
+        profileImage: producer.profileImage,
         bannerImage: producer.bannerImage,
+        farmImage: producer.farmImage,
+        storyVideo: producer.storyVideo,
+        galleryImages: producer.galleryImages,
     }
 }
 
@@ -413,17 +531,109 @@ export async function unpublishProducer(id: string) {
     return mapProducerFromApi(response.data.data)
 }
 
+export async function getProducerSectionSettings() {
+    const response = await apiClient.get<ApiResponse<ProducerSectionSettings>>(
+        "/api/v1/cms/producers/section",
+    )
+
+    return response.data.data
+}
+
+export async function updateProducerSectionSettings(
+    payload: ProducerSectionSettingsPayload,
+) {
+    const response = await apiClient.put<ApiResponse<ProducerSectionSettings>>(
+        "/api/v1/cms/producers/section",
+        {
+            title: payload.title.trim(),
+            description: payload.description.trim() || null,
+            orderSection: payload.orderSection,
+        },
+    )
+
+    return response.data.data
+}
+
+export async function getProducerProducts(
+    producerId: string,
+    params: ProducerProductListParams = {},
+): Promise<ProducerProductsPage> {
+    const response = await apiClient.get<ApiResponse<ApiPage<CmsProducerProduct>>>(
+        `/api/v1/cms/producers/${producerId}/products`,
+        {
+            params: {
+                search: params.search?.trim() || undefined,
+                status: params.status,
+                productType: params.productType,
+                isFeatured: params.isFeatured,
+                page: params.page ?? 0,
+                size: params.size ?? 10,
+                sortBy: params.sortBy || "displayOrder",
+                sortDir: params.sortDir || "asc",
+            },
+        },
+    )
+
+    return {
+        ...response.data.data,
+        items: response.data.data.items.map(mapProducerProductFromApi),
+    }
+}
+
+export async function getProductsForProducerAssignment(
+    params: ProducerProductListParams = {},
+): Promise<ProducerProductsPage> {
+    const response = await apiClient.get<ApiResponse<ApiPage<CmsProducerProduct>>>(
+        "/api/v1/cms/products",
+        {
+            params: {
+                search: params.search?.trim() || undefined,
+                status: params.status,
+                productType: params.productType,
+                page: params.page ?? 0,
+                size: params.size ?? 20,
+                sortBy: params.sortBy || "name",
+                sortDir: params.sortDir || "asc",
+            },
+        },
+    )
+
+    return {
+        ...response.data.data,
+        items: response.data.data.items.map(mapProducerProductFromApi),
+    }
+}
+
+export async function assignProductToProducer(
+    producerId: string,
+    productId: string,
+) {
+    await apiClient.put(
+        `/api/v1/cms/producers/${producerId}/products/${productId}`,
+    )
+}
+
+export async function removeProductFromProducer(
+    producerId: string,
+    productId: string,
+) {
+    await apiClient.delete(
+        `/api/v1/cms/producers/${producerId}/products/${productId}`,
+    )
+}
+
 export async function attachProducerMedia(
     producerId: string,
     mediaAssetId: string,
     mediaRole: ProducerMediaRole,
+    displayOrder = 0,
 ) {
     const response = await apiClient.post<ApiResponse<CmsProducerMedia>>(
         `/api/v1/cms/producers/${producerId}/media`,
         {
             mediaAssetId,
             mediaRole,
-            displayOrder: mediaRole === "PROFILE_IMAGE" ? 0 : 1,
+            displayOrder,
             isActive: true,
         },
     )
@@ -445,6 +655,7 @@ export async function replaceProducerMedia(
     previousImage: ProducerImage | null,
     nextImage: ProducerImage | null,
     mediaRole: ProducerMediaRole,
+    displayOrder = 0,
 ) {
     if (!nextImage?.file) {
         if (!nextImage && previousImage?.id) {
@@ -454,14 +665,19 @@ export async function replaceProducerMedia(
         return
     }
 
-    const mediaAsset = await uploadProducerMediaAsset(nextImage.file)
+    const mediaAsset = await uploadProducerMediaAsset(nextImage.file, mediaRole)
 
     if (previousImage?.id) {
         await removeProducerMedia(producerId, previousImage.id)
     }
 
     try {
-        await attachProducerMedia(producerId, mediaAsset.id, mediaRole)
+        await attachProducerMedia(
+            producerId,
+            mediaAsset.id,
+            mediaRole,
+            displayOrder,
+        )
     } catch (error) {
         if (previousImage?.mediaAssetId) {
             try {
@@ -469,6 +685,7 @@ export async function replaceProducerMedia(
                     producerId,
                     previousImage.mediaAssetId,
                     mediaRole,
+                    previousImage.displayOrder ?? displayOrder,
                 )
             } catch {
                 throw error
@@ -476,5 +693,64 @@ export async function replaceProducerMedia(
         }
 
         throw error
+    }
+}
+
+export async function syncProducerGalleryMedia(
+    producerId: string,
+    previousImages: ProducerImage[],
+    nextImages: ProducerImage[],
+) {
+    const nextIds = new Set(
+        nextImages
+            .map((image) => image.id)
+            .filter((id): id is string => Boolean(id)),
+    )
+
+    const removedImages = previousImages.filter(
+        (image) => image.id && !nextIds.has(image.id),
+    )
+
+    const newImages = nextImages.filter((image) => image.file)
+    const attachedMediaIds: string[] = []
+
+    try {
+        for (const image of newImages) {
+            if (!image.file) {
+                continue
+            }
+
+            const mediaAsset = await uploadProducerMediaAsset(
+                image.file,
+                "GALLERY_IMAGE",
+            )
+            const displayOrder = nextImages.findIndex(
+                (candidate) => candidate === image,
+            )
+            const attachedMedia = await attachProducerMedia(
+                producerId,
+                mediaAsset.id,
+                "GALLERY_IMAGE",
+                displayOrder,
+            )
+
+            attachedMediaIds.push(attachedMedia.id)
+        }
+    } catch (error) {
+        for (const attachedMediaId of attachedMediaIds) {
+            try {
+                await removeProducerMedia(producerId, attachedMediaId)
+            } catch {
+                continue
+            }
+        }
+
+        throw error
+    }
+
+    for (const image of removedImages) {
+        if (image.id) {
+            await removeProducerMedia(producerId, image.id)
+        }
     }
 }

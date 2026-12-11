@@ -25,15 +25,18 @@ function normalizeLocalizedField(
     }
 }
 
-export function createImageFromFile(file: File): ProducerImage {
+export function createMediaFromFile(file: File): ProducerImage {
     return {
         file,
+        mediaType: file.type.startsWith("video/") ? "VIDEO" : "IMAGE",
         name: file.name,
         dimensions: "Vista previa local",
         size: `${Math.max(1, Math.round(file.size / 1024))} kB`,
         url: URL.createObjectURL(file),
     }
 }
+
+export const createImageFromFile = createMediaFromFile
 
 export function createEmptyProducerPayload(): ProducerPayload {
     return {
@@ -47,13 +50,20 @@ export function createEmptyProducerPayload(): ProducerPayload {
         department: { es: "", en: "" },
         city: { es: "", en: "" },
         country: { es: "Bolivia", en: "Bolivia" },
+        altitudeMasl: "",
+        latitude: "",
+        longitude: "",
         websiteUrl: "",
         instagramUrl: "",
         displayOrder: "0",
         isActive: true,
         status: "draft",
         mainImage: null,
+        profileImage: null,
         bannerImage: null,
+        farmImage: null,
+        storyVideo: null,
+        galleryImages: [],
     }
 }
 
@@ -76,6 +86,9 @@ export function normalizeProducerPayload(payload: ProducerPayload): ProducerPayl
         department: normalizeLocalizedField(payload.department),
         city: normalizeLocalizedField(payload.city),
         country: normalizeLocalizedField(payload.country),
+        altitudeMasl: payload.altitudeMasl.trim(),
+        latitude: payload.latitude.trim(),
+        longitude: payload.longitude.trim(),
         websiteUrl: payload.websiteUrl.trim(),
         instagramUrl: payload.instagramUrl.trim(),
         displayOrder: String(Number(payload.displayOrder || 0)),

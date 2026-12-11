@@ -7,6 +7,7 @@ import {
     mapProducerToPayload,
     publishProducer,
     replaceProducerMedia,
+    syncProducerGalleryMedia,
     unpublishProducer,
     updateProducer,
     updateProducerSpanishTranslation,
@@ -20,7 +21,7 @@ import type {
 } from "../types/producer.types"
 import {
     createEmptyProducerPayload,
-    createImageFromFile,
+    createMediaFromFile,
     createProducerSlug,
     normalizeProducerPayload,
 } from "../utils/producerHelpers"
@@ -28,6 +29,12 @@ import { validateProducerPayload } from "../utils/producerValidation"
 
 type ProducersViewMode = "list" | "detail"
 type ProducerNoticeType = "success" | "error"
+type ProducerMediaField =
+    | "mainImage"
+    | "profileImage"
+    | "bannerImage"
+    | "farmImage"
+    | "storyVideo"
 
 export type ProducerFilter = "published" | "draft" | "all"
 
@@ -105,7 +112,16 @@ export function useProducersManagement() {
         createEmptyProducerPayload(),
     )
     const [originalMainImage, setOriginalMainImage] = useState<ProducerImage | null>(null)
+    const [originalProfileImage, setOriginalProfileImage] =
+        useState<ProducerImage | null>(null)
     const [originalBannerImage, setOriginalBannerImage] = useState<ProducerImage | null>(null)
+    const [originalFarmImage, setOriginalFarmImage] =
+        useState<ProducerImage | null>(null)
+    const [originalStoryVideo, setOriginalStoryVideo] =
+        useState<ProducerImage | null>(null)
+    const [originalGalleryImages, setOriginalGalleryImages] = useState<
+        ProducerImage[]
+    >([])
     const [hadSpanishTranslation, setHadSpanishTranslation] = useState(false)
     const [isCreating, setIsCreating] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
@@ -169,11 +185,19 @@ export function useProducersManagement() {
     function setProducerDetail(producer: ProducerRecord) {
         setDraft((currentDraft) => {
             revokeLocalImage(currentDraft.mainImage)
+            revokeLocalImage(currentDraft.profileImage)
             revokeLocalImage(currentDraft.bannerImage)
+            revokeLocalImage(currentDraft.farmImage)
+            revokeLocalImage(currentDraft.storyVideo)
+            currentDraft.galleryImages.forEach(revokeLocalImage)
             return mapProducerToPayload(producer)
         })
         setOriginalMainImage(producer.mainImage)
+        setOriginalProfileImage(producer.profileImage)
         setOriginalBannerImage(producer.bannerImage)
+        setOriginalFarmImage(producer.farmImage)
+        setOriginalStoryVideo(producer.storyVideo)
+        setOriginalGalleryImages(producer.galleryImages)
         setHadSpanishTranslation(
             Boolean(
                 producer.name.es.trim() ||
@@ -193,14 +217,22 @@ export function useProducersManagement() {
     function resetWorkspace() {
         setSelectedProducerId(null)
         setOriginalMainImage(null)
+        setOriginalProfileImage(null)
         setOriginalBannerImage(null)
+        setOriginalFarmImage(null)
+        setOriginalStoryVideo(null)
+        setOriginalGalleryImages([])
         setHadSpanishTranslation(false)
         setIsCreating(false)
         setFormError("")
         closeMenus()
         setDraft((currentDraft) => {
             revokeLocalImage(currentDraft.mainImage)
+            revokeLocalImage(currentDraft.profileImage)
             revokeLocalImage(currentDraft.bannerImage)
+            revokeLocalImage(currentDraft.farmImage)
+            revokeLocalImage(currentDraft.storyVideo)
+            currentDraft.galleryImages.forEach(revokeLocalImage)
             return createEmptyProducerPayload()
         })
     }
@@ -311,28 +343,46 @@ export function useProducersManagement() {
         closeMenus()
     }
 
-    function handleMainImageChange(file: File | null) {
+    function handleMediaChange(field: ProducerMediaField, file: File | null) {
         setFormError("")
 
         setDraft((currentDraft) => {
-            revokeLocalImage(currentDraft.mainImage)
+            revokeLocalImage(currentDraft[field])
 
             return {
                 ...currentDraft,
-                mainImage: file ? createImageFromFile(file) : null,
+                [field]: file ? createMediaFromFile(file) : null,
             }
         })
     }
 
-    function handleBannerImageChange(file: File | null) {
+    function handleGalleryImagesAdd(files: File[]) {
         setFormError("")
 
         setDraft((currentDraft) => {
-            revokeLocalImage(currentDraft.bannerImage)
+            return {
+                ...currentDraft,
+                galleryImages: [
+                    ...currentDraft.galleryImages,
+                    ...files.map(createMediaFromFile),
+                ],
+            }
+        })
+    }
+
+    function handleGalleryImageRemove(index: number) {
+        setFormError("")
+
+        setDraft((currentDraft) => {
+            const image = currentDraft.galleryImages[index]
+
+            revokeLocalImage(image || null)
 
             return {
                 ...currentDraft,
-                bannerImage: file ? createImageFromFile(file) : null,
+                galleryImages: currentDraft.galleryImages.filter(
+                    (_, imageIndex) => imageIndex !== index,
+                ),
             }
         })
     }
@@ -382,13 +432,41 @@ export function useProducersManagement() {
                 producerId,
                 originalMainImage,
                 payload.mainImage,
+                "MAIN_IMAGE",
+                0,
+            )
+            await replaceProducerMedia(
+                producerId,
+                originalProfileImage,
+                payload.profileImage,
                 "PROFILE_IMAGE",
+                0,
             )
             await replaceProducerMedia(
                 producerId,
                 originalBannerImage,
                 payload.bannerImage,
                 "BANNER_IMAGE",
+                0,
+            )
+            await replaceProducerMedia(
+                producerId,
+                originalFarmImage,
+                payload.farmImage,
+                "FARM_IMAGE",
+                0,
+            )
+            await replaceProducerMedia(
+                producerId,
+                originalStoryVideo,
+                payload.storyVideo,
+                "STORY_VIDEO",
+                0,
+            )
+            await syncProducerGalleryMedia(
+                producerId,
+                originalGalleryImages,
+                payload.galleryImages,
             )
 
             await loadProducers()
@@ -530,6 +608,7 @@ export function useProducersManagement() {
         pageSize,
         language,
         viewMode,
+        selectedProducerId,
         draft,
         isCreating,
         isLoading,
@@ -552,8 +631,9 @@ export function useProducersManagement() {
         handleLocalizedChange,
         handleNameChange,
         handleLanguageSelect,
-        handleMainImageChange,
-        handleBannerImageChange,
+        handleMediaChange,
+        handleGalleryImagesAdd,
+        handleGalleryImageRemove,
         handleSave,
         handleDelete,
         handleDeleteFromList,

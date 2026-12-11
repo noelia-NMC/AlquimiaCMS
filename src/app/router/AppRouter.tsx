@@ -49,19 +49,19 @@ import { WebsiteBaristasPage } from "../../features/pages-content/pages/WebsiteB
 import { WebsiteExperiencesPage } from "../../features/pages-content/pages/WebsiteExperiencesPage"
 import { WebsiteMilestonesPage } from "../../features/pages-content/pages/WebsiteMilestonesPage"
 import { WebsitePressPage } from "../../features/pages-content/pages/WebsitePressPage"
-import { WebsiteContactPage } from "../../features/pages-content/pages/WebsiteContactPage"
 import { WebsiteGalleryPage } from "../../features/pages-content/pages/WebsiteGalleryPage"
 import { WebsiteSubscriptionPage } from "../../features/pages-content/pages/WebsiteSubscriptionPage"
-import { WebsiteCoursesPage } from "../../features/pages-content/pages/WebsiteCoursesPage"
+import { AcademyPage } from "../../features/activities/pages/AcademyPage"
+import { EventsPage } from "../../features/activities/pages/EventsPage"
 
 import { OrdersPage } from "../../features/orders/pages/OrdersPage"
 import { OrderScannerPage } from "../../features/orders/pages/OrderScannerPage"
 
 import { LoyaltyPage } from "../../features/loyalty/pages/LoyaltyPage"
 import { CustomersPage } from "../../features/customers/pages/CustomersPage"
+import { WholesalersPage } from "../../features/wholesalers/pages/WholesalersPage"
 
 import {
-    AppCompaniesPage,
     AppDashboardPage,
     AppNotificationsPage,
 } from "../../features/app-content/pages/AppContentPages"
@@ -70,6 +70,8 @@ import { SettingsPage } from "../../features/settings/pages/SettingsPage"
 import { UsersPage } from "../../features/users/pages/UsersPage"
 import { RolesPage } from "../../features/roles/pages/RolesPage"
 import { TheAlchemistPage } from "../../features/the-alchemist/pages/TheAlchemistPage"
+import { FormSubmissionsPage } from "../../features/form-submissions/pages/FormSubmissionsPage"
+import { OnboardingPage } from "../../features/onboarding/pages/OnboardingPage"
 
 const router = createBrowserRouter([
     {
@@ -128,7 +130,7 @@ const router = createBrowserRouter([
             },
             {
                 path: "website/information/contact",
-                element: <WebsiteContactPage />,
+                element: <Navigate to={APP_ROUTES.theAlchemistContact} replace />,
             },
             {
                 path: "website/information/gallery",
@@ -167,12 +169,24 @@ const router = createBrowserRouter([
                 element: <ProducersPage />,
             },
             {
+                path: "website/form-submissions",
+                element: <FormSubmissionsPage />,
+            },
+            {
+                path: "website/academy",
+                element: <AcademyPage />,
+            },
+            {
+                path: "website/events",
+                element: <EventsPage />,
+            },
+            {
                 path: "website/subscription",
                 element: <WebsiteSubscriptionPage />,
             },
             {
                 path: "website/courses",
-                element: <WebsiteCoursesPage />,
+                element: <Navigate to={APP_ROUTES.websiteAcademy} replace />,
             },
 
             {
@@ -232,6 +246,10 @@ const router = createBrowserRouter([
                 element: <AppDashboardPage />,
             },
             {
+                path: "app/onboarding",
+                element: <OnboardingPage />,
+            },
+            {
                 path: "app/orders",
                 element: <OrdersPage />,
             },
@@ -249,7 +267,7 @@ const router = createBrowserRouter([
             },
             {
                 path: "app/companies",
-                element: <AppCompaniesPage />,
+                element: <WholesalersPage />,
             },
             {
                 path: "app/notifications",

@@ -5,9 +5,9 @@ import {
     type ChangeEvent,
     type DragEvent,
 } from "react"
-import { Eye, ImageIcon, Upload, Video, X } from "lucide-react"
+import { Eye, ImageIcon, Upload, X } from "lucide-react"
 import type { ProductImage } from "../../types/product.types"
-import { validateProductMediaFile } from "../../utils/productValidation"
+import { validateProductImageFile } from "../../utils/productValidation"
 
 interface ProductDropzoneProps {
     label: string
@@ -18,14 +18,14 @@ interface ProductDropzoneProps {
 }
 
 const PRODUCT_MEDIA_ACCEPT =
-    ".jpg,.jpeg,.png,.webp,.gif,.svg,.mp4,.webm,image/jpeg,image/png,image/webp,image/gif,image/svg+xml,video/mp4,video/webm"
+    ".jpg,.jpeg,.png,.webp,.gif,.svg,image/jpeg,image/jpg,image/png,image/webp,image/gif,image/svg+xml"
 
 export function ProductDropzone({
     label,
     image,
     onChange,
     disabled = false,
-    helperText = "Imágenes hasta 20 MB. Videos MP4 o WEBM hasta 15 MB.",
+    helperText = "JPG, PNG, WEBP, GIF o SVG. Máximo 20 MB; al guardar se optimiza automáticamente.",
 }: ProductDropzoneProps) {
     const inputId = useId()
     const inputRef = useRef<HTMLInputElement>(null)
@@ -38,7 +38,7 @@ export function ProductDropzone({
             return
         }
 
-        const validationError = validateProductMediaFile(file, label)
+        const validationError = validateProductImageFile(file, label)
 
         if (validationError) {
             setError(validationError)
@@ -89,8 +89,6 @@ export function ProductDropzone({
             inputRef.current.value = ""
         }
     }
-
-    const isVideo = Boolean(image?.file.type.startsWith("video/"))
 
     return (
         <div>
@@ -144,26 +142,16 @@ export function ProductDropzone({
             >
                 {image?.url ? (
                     <>
-                        {isVideo ? (
-                            <video
-                                src={image.url}
-                                className="absolute inset-0 h-full w-full object-cover"
-                                muted
-                                playsInline
-                            />
-                        ) : (
-                            <img
-                                src={image.url}
-                                alt={image.name}
-                                className="absolute inset-0 h-full w-full object-cover"
-                            />
-                        )}
+                        <img
+                            src={image.url}
+                            alt={image.name}
+                            className="absolute inset-0 h-full w-full object-cover"
+                        />
                         <div className="absolute inset-0 bg-alquimia-black/35" />
                     </>
                 ) : (
                     <div className="relative z-10 flex items-center gap-2 text-alquimia-black">
                         <ImageIcon size={24} />
-                        <Video size={24} />
                     </div>
                 )}
 
@@ -179,7 +167,7 @@ export function ProductDropzone({
                             ? "Suelta el archivo aquí"
                             : image
                               ? "Cambiar archivo"
-                              : "Arrastra una foto o video aquí"}
+                              : "Arrastra una imagen aquí"}
                     </span>
 
                     <span className="mt-1 block text-[12px] text-alquimia-muted">
@@ -231,20 +219,11 @@ export function ProductDropzone({
                             <X size={17} />
                         </button>
 
-                        {isVideo ? (
-                            <video
-                                src={image.url}
-                                controls
-                                autoPlay
-                                className="max-h-[78vh] w-full rounded-xl object-contain"
-                            />
-                        ) : (
-                            <img
-                                src={image.url}
-                                alt={image.name}
-                                className="max-h-[78vh] w-full rounded-xl object-contain"
-                            />
-                        )}
+                        <img
+                            src={image.url}
+                            alt={image.name}
+                            className="max-h-[78vh] w-full rounded-xl object-contain"
+                        />
                     </div>
                 </div>
             )}

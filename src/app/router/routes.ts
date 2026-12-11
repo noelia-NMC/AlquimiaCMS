@@ -19,6 +19,9 @@ export const APP_ROUTES = {
     websiteProductCategories: "/website/products/categories",
 
     websiteProducers: "/website/producers",
+    websiteAcademy: "/website/academy",
+    websiteEvents: "/website/events",
+    websiteFormSubmissions: "/website/form-submissions",
     websiteSubscription: "/website/subscription",
     websiteCourses: "/website/courses",
 
@@ -40,6 +43,7 @@ export const APP_ROUTES = {
     typeGroups: "/type-groups",
 
     appDashboard: "/app/dashboard",
+    appOnboarding: "/app/onboarding",
     appOrders: "/app/orders",
     appOrderScanner: "/app/orders/scanner",
     appLoyalty: "/app/loyalty",
@@ -64,4 +68,5 @@ export const APP_ROUTES = {
     roles: "/roles",
     settings: "/settings",
     theAlchemist: "/the-alchemist",
+    theAlchemistContact: "/the-alchemist?tab=contact",
 } as const

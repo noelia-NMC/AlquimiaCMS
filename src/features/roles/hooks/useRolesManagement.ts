@@ -24,6 +24,24 @@ interface Notice {
     message: string
 }
 
+function normalizeRoleCode(value: string) {
+    return value
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+}
+
+function isProtectedRole(role: CmsRole) {
+    const roleCode = normalizeRoleCode(
+        role.systemCode || role.code || role.name,
+    )
+
+    return role.isSystem || roleCode === "SUPER_ADMIN"
+}
+
 export function useRolesManagement() {
     const [roles, setRoles] = useState<CmsRole[]>([])
     const [menus, setMenus] = useState<CmsMenu[]>([])
@@ -148,6 +166,14 @@ export function useRolesManagement() {
     }
 
     function openEditForm(role: CmsRole) {
+        if (isProtectedRole(role)) {
+            setNotice({
+                type: "error",
+                message: "Los roles del sistema no se pueden editar.",
+            })
+            return
+        }
+
         setFormMode("edit")
         setRoleToEdit(role)
         setFormValues(mapRoleToFormValues(role))
@@ -172,8 +198,16 @@ export function useRolesManagement() {
             return
         }
 
-        if (!formValues.code.trim()) {
-            setFormError("Completa el código del rol.")
+        const normalizedValues: RoleFormValues = {
+            ...formValues,
+            code:
+                formMode === "create"
+                    ? normalizeRoleCode(formValues.name)
+                    : formValues.code.trim(),
+        }
+
+        if (!normalizedValues.code) {
+            setFormError("No se pudo generar el código del rol.")
             return
         }
 
@@ -182,13 +216,13 @@ export function useRolesManagement() {
             setFormError("")
 
             if (formMode === "edit" && roleToEdit) {
-                await updateRole(roleToEdit.id, formValues)
+                await updateRole(roleToEdit.id, normalizedValues)
                 setNotice({
                     type: "success",
                     message: "Rol actualizado correctamente.",
                 })
             } else {
-                await createRole(formValues)
+                await createRole(normalizedValues)
                 setNotice({
                     type: "success",
                     message: "Rol creado correctamente.",
@@ -211,6 +245,15 @@ export function useRolesManagement() {
 
     async function confirmDelete() {
         if (!roleToDelete) {
+            return
+        }
+
+        if (isProtectedRole(roleToDelete)) {
+            setRoleToDelete(null)
+            setNotice({
+                type: "error",
+                message: "Los roles del sistema no se pueden eliminar.",
+            })
             return
         }
 
@@ -366,6 +409,7 @@ export function useRolesManagement() {
         isSavingMenus,
         formMode,
         formValues,
+        roleToEdit,
         roleToDelete,
         isFormOpen,
         formError,

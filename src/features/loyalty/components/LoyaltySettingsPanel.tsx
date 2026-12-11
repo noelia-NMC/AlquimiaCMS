@@ -1,5 +1,4 @@
 import {
-    ArrowDownToLine,
     Coins,
     RefreshCw,
     RotateCcw,
@@ -21,13 +20,20 @@ interface LoyaltySettingsPanelProps {
     onSave: (payload: LoyaltySettingsPayload) => void
 }
 
-function parseRate(value: string) {
+const DEFAULT_PURCHASE_AMOUNT = 10
+const DEFAULT_REDEMPTION_AMOUNT = 1
+const purchasePointPresets = [2, 5, 10]
+
+function parseValue(value: string) {
     return Number(value.trim().replace(",", "."))
 }
 
-function parsePositiveValue(value: string) {
-    const parsed = Number(value.trim().replace(",", "."))
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0
+function normalizeRate(value: number) {
+    return Number(value.toFixed(6))
+}
+
+function formatInputValue(value: number) {
+    return String(Number(value.toFixed(6)))
 }
 
 function formatDecimal(value: number) {
@@ -37,8 +43,9 @@ function formatDecimal(value: number) {
     }).format(value)
 }
 
-const redemptionPresets = [10, 50, 100, 1000]
-const purchasePresets = [0.5, 1, 2, 5]
+function ratesAreEqual(firstRate: number, secondRate: number) {
+    return Math.abs(firstRate - secondRate) < 0.000001
+}
 
 export function LoyaltySettingsPanel({
     settings,
@@ -48,90 +55,98 @@ export function LoyaltySettingsPanel({
     onRetry,
     onSave,
 }: LoyaltySettingsPanelProps) {
-    const [redemptionRate, setRedemptionRate] = useState("")
-    const [purchaseRate, setPurchaseRate] = useState("")
-    const [purchaseSimulator, setPurchaseSimulator] = useState("50")
-    const [redemptionSimulator, setRedemptionSimulator] = useState("1000")
+    const [purchaseAmount, setPurchaseAmount] = useState("")
+    const [purchasePoints, setPurchasePoints] = useState("")
+    const [redemptionPoints, setRedemptionPoints] = useState("")
+    const [redemptionAmount, setRedemptionAmount] = useState("")
     const [errorMessage, setErrorMessage] = useState("")
+
+    function loadSettingsValues(currentSettings: LoyaltySettings) {
+        setPurchaseAmount(String(DEFAULT_PURCHASE_AMOUNT))
+        setPurchasePoints(
+            formatInputValue(
+                currentSettings.purchasePointsPerCurrencyUnit *
+                    DEFAULT_PURCHASE_AMOUNT,
+            ),
+        )
+        setRedemptionPoints(
+            formatInputValue(
+                currentSettings.pointsPerCurrencyUnit *
+                    DEFAULT_REDEMPTION_AMOUNT,
+            ),
+        )
+        setRedemptionAmount(String(DEFAULT_REDEMPTION_AMOUNT))
+        setErrorMessage("")
+    }
 
     useEffect(() => {
         if (!settings) return
 
-        setRedemptionRate(String(settings.pointsPerCurrencyUnit))
-        setPurchaseRate(
-            String(settings.purchasePointsPerCurrencyUnit),
-        )
-        setErrorMessage("")
+        loadSettingsValues(settings)
     }, [settings])
 
-    const parsedRedemptionRate = parseRate(redemptionRate)
-    const parsedPurchaseRate = parseRate(purchaseRate)
-    const purchaseAmount = parsePositiveValue(purchaseSimulator)
-    const pointsToRedeem = parsePositiveValue(redemptionSimulator)
+    const parsedPurchaseAmount = parseValue(purchaseAmount)
+    const parsedPurchasePoints = parseValue(purchasePoints)
+    const parsedRedemptionPoints = parseValue(redemptionPoints)
+    const parsedRedemptionAmount = parseValue(redemptionAmount)
 
-    const hasValidRates =
-        Number.isFinite(parsedRedemptionRate) &&
-        parsedRedemptionRate >= 0.01 &&
-        Number.isFinite(parsedPurchaseRate) &&
-        parsedPurchaseRate >= 0.01
+    const hasValidValues =
+        Number.isFinite(parsedPurchaseAmount) &&
+        parsedPurchaseAmount > 0 &&
+        Number.isFinite(parsedPurchasePoints) &&
+        parsedPurchasePoints > 0 &&
+        Number.isFinite(parsedRedemptionPoints) &&
+        parsedRedemptionPoints > 0 &&
+        Number.isFinite(parsedRedemptionAmount) &&
+        parsedRedemptionAmount > 0
+
+    const purchaseRate = hasValidValues
+        ? normalizeRate(parsedPurchasePoints / parsedPurchaseAmount)
+        : 0
+    const redemptionRate = hasValidValues
+        ? normalizeRate(parsedRedemptionPoints / parsedRedemptionAmount)
+        : 0
 
     const hasChanges = useMemo(() => {
-        if (!settings || !hasValidRates) return false
+        if (!settings || !hasValidValues) return false
 
         return (
-            parsedRedemptionRate !== settings.pointsPerCurrencyUnit ||
-            parsedPurchaseRate !==
-                settings.purchasePointsPerCurrencyUnit
+            !ratesAreEqual(
+                redemptionRate,
+                settings.pointsPerCurrencyUnit,
+            ) ||
+            !ratesAreEqual(
+                purchaseRate,
+                settings.purchasePointsPerCurrencyUnit,
+            )
         )
     }, [
-        hasValidRates,
-        parsedPurchaseRate,
-        parsedRedemptionRate,
+        hasValidValues,
+        purchaseRate,
+        redemptionRate,
         settings,
     ])
 
-    const earnedPoints = hasValidRates
-        ? purchaseAmount * parsedPurchaseRate
-        : 0
-
-    const discountAmount = hasValidRates
-        ? pointsToRedeem / parsedRedemptionRate
-        : 0
-
-    function updateRedemptionRate(value: string) {
-        setRedemptionRate(value)
-        setErrorMessage("")
-    }
-
-    function updatePurchaseRate(value: string) {
-        setPurchaseRate(value)
+    function updateValue(
+        setter: React.Dispatch<React.SetStateAction<string>>,
+        value: string,
+    ) {
+        setter(value)
         setErrorMessage("")
     }
 
     function resetForm() {
         if (!settings) return
 
-        setRedemptionRate(String(settings.pointsPerCurrencyUnit))
-        setPurchaseRate(
-            String(settings.purchasePointsPerCurrencyUnit),
-        )
-        setErrorMessage("")
+        loadSettingsValues(settings)
     }
 
     function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
 
-        const pointsPerCurrencyUnit = parseRate(redemptionRate)
-        const purchasePointsPerCurrencyUnit = parseRate(purchaseRate)
-
-        if (
-            !Number.isFinite(pointsPerCurrencyUnit) ||
-            pointsPerCurrencyUnit < 0.01 ||
-            !Number.isFinite(purchasePointsPerCurrencyUnit) ||
-            purchasePointsPerCurrencyUnit < 0.01
-        ) {
+        if (!hasValidValues || purchaseRate < 0.01 || redemptionRate < 0.01) {
             setErrorMessage(
-                "La ganancia y el canje deben ser números iguales o mayores a 0,01.",
+                "Completa los cuatro campos con valores mayores a cero. La equivalencia mínima permitida es de 0,01 puntos por cada Bs 1.",
             )
             return
         }
@@ -140,8 +155,8 @@ export function LoyaltySettingsPanel({
 
         setErrorMessage("")
         onSave({
-            pointsPerCurrencyUnit,
-            purchasePointsPerCurrencyUnit,
+            pointsPerCurrencyUnit: redemptionRate,
+            purchasePointsPerCurrencyUnit: purchaseRate,
         })
     }
 
@@ -185,7 +200,7 @@ export function LoyaltySettingsPanel({
                     Ganancia y canje
                 </h2>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-alquimia-gray">
-                    Configura cuánto gana un cliente por sus compras y cuánto valen sus puntos al usarlos como descuento.
+                    Define de forma sencilla cuántos puntos gana el cliente y cuántos puede usar como descuento.
                 </p>
             </header>
 
@@ -210,90 +225,96 @@ export function LoyaltySettingsPanel({
                         </span>
                         <div>
                             <h3 className="text-base font-semibold text-alquimia-black">
-                                Ganancia por compra
+                                Puntos por compra
                             </h3>
                             <p className="mt-1 text-sm leading-6 text-alquimia-gray">
-                                Por cada Bs 1 gastado, el cliente recibe la cantidad de puntos que definas aquí.
+                                Configura el monto de compra y los puntos que recibirá el cliente.
                             </p>
                         </div>
                     </div>
 
-                    <label className="mt-5 block">
-                        <span className="text-xs font-medium uppercase tracking-wide text-alquimia-gray">
-                            Por cada Bs 1 gana
-                        </span>
-                        <div className="relative mt-2">
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                value={purchaseRate}
-                                onChange={(event) =>
-                                    updatePurchaseRate(event.target.value)
-                                }
-                                aria-label="Puntos ganados por cada boliviano"
-                                className="h-12 w-full rounded-xl border border-alquimia-border px-4 pr-20 text-base font-semibold text-alquimia-black outline-none transition focus:border-alquimia-gold"
-                            />
-                            <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-alquimia-gray">
-                                puntos
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                        <label className="block">
+                            <span className="text-xs font-medium uppercase tracking-wide text-alquimia-gray">
+                                Por cada compra de
                             </span>
-                        </div>
-                    </label>
+                            <div className="relative mt-2">
+                                <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="5"
+                                    step="5"
+                                    value={purchaseAmount}
+                                    onChange={(event) =>
+                                        updateValue(
+                                            setPurchaseAmount,
+                                            event.target.value,
+                                        )
+                                    }
+                                    aria-label="Monto de compra en bolivianos"
+                                    className="h-12 w-full rounded-xl border border-alquimia-border px-4 pr-12 text-base font-semibold text-alquimia-black outline-none transition focus:border-alquimia-gold"
+                                />
+                                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-alquimia-gray">
+                                    Bs
+                                </span>
+                            </div>
+                        </label>
 
-                    <div className="mt-3 flex flex-wrap gap-2">
-                        {purchasePresets.map((preset) => (
+                        <label className="block">
+                            <span className="text-xs font-medium uppercase tracking-wide text-alquimia-gray">
+                                El cliente gana
+                            </span>
+                            <div className="relative mt-2">
+                                <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="0.5"
+                                    step="0.5"
+                                    value={purchasePoints}
+                                    onChange={(event) =>
+                                        updateValue(
+                                            setPurchasePoints,
+                                            event.target.value,
+                                        )
+                                    }
+                                    aria-label="Puntos ganados por la compra"
+                                    className="h-12 w-full rounded-xl border border-alquimia-border px-4 pr-20 text-base font-semibold text-alquimia-black outline-none transition focus:border-alquimia-gold"
+                                />
+                                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-alquimia-gray">
+                                    puntos
+                                </span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="mr-1 text-xs text-alquimia-gray">
+                            Opciones rápidas:
+                        </span>
+                        {purchasePointPresets.map((preset) => (
                             <button
                                 key={preset}
                                 type="button"
                                 onClick={() =>
-                                    updatePurchaseRate(String(preset))
+                                    updateValue(
+                                        setPurchasePoints,
+                                        String(preset),
+                                    )
                                 }
                                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                                    parsedPurchaseRate === preset
+                                    parsedPurchasePoints === preset
                                         ? "border-alquimia-black bg-alquimia-black text-alquimia-white"
                                         : "border-alquimia-border text-alquimia-gray hover:border-alquimia-gold hover:text-alquimia-black"
                                 }`}
                             >
-                                {formatDecimal(preset)} pts
+                                {formatDecimal(preset)} puntos
                             </button>
                         ))}
                     </div>
 
-                    <div className="mt-5 rounded-xl bg-alquimia-soft p-4">
-                        <div className="flex items-center gap-2 text-sm font-semibold text-alquimia-black">
-                            <Coins className="h-4 w-4" />
-                            Simulador de ganancia
-                        </div>
-                        <div className="mt-3 flex items-center gap-3">
-                            <label className="min-w-0 flex-1">
-                                <span className="mb-1 block text-xs text-alquimia-gray">
-                                    Compra de
-                                </span>
-                                <div className="relative">
-                                    <input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={purchaseSimulator}
-                                        onChange={(event) =>
-                                            setPurchaseSimulator(event.target.value)
-                                        }
-                                        className="h-10 w-full rounded-lg border border-alquimia-border bg-alquimia-white px-3 pr-10 text-sm outline-none focus:border-alquimia-gold"
-                                    />
-                                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-alquimia-gray">
-                                        Bs
-                                    </span>
-                                </div>
-                            </label>
-                            <ArrowDownToLine className="mt-5 h-4 w-4 shrink-0 text-alquimia-gray" />
-                            <div className="min-w-0 flex-1">
-                                <span className="mb-1 block text-xs text-alquimia-gray">
-                                    Cliente gana
-                                </span>
-                                <div className="flex h-10 items-center rounded-lg border border-alquimia-border bg-alquimia-white px-3 text-sm font-semibold text-alquimia-black">
-                                    {formatDecimal(earnedPoints)} puntos
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <p className="mt-4 rounded-xl bg-alquimia-soft px-4 py-3 text-sm leading-6 text-alquimia-gray">
+                        El monto avanza de Bs 5 en Bs 5 y los puntos de 0,5 en 0,5. También puedes escribir otro valor válido.
+                    </p>
                 </section>
 
                 <section className="rounded-2xl border border-alquimia-border p-5">
@@ -306,87 +327,68 @@ export function LoyaltySettingsPanel({
                                 Canje de puntos
                             </h3>
                             <p className="mt-1 text-sm leading-6 text-alquimia-gray">
-                                Define cuántos puntos necesita el cliente para obtener Bs 1 de descuento.
+                                Configura cuántos puntos usa el cliente y cuánto recibe como descuento.
                             </p>
                         </div>
                     </div>
 
-                    <label className="mt-5 block">
-                        <span className="text-xs font-medium uppercase tracking-wide text-alquimia-gray">
-                            Bs 1 de descuento cuesta
-                        </span>
-                        <div className="relative mt-2">
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                value={redemptionRate}
-                                onChange={(event) =>
-                                    updateRedemptionRate(event.target.value)
-                                }
-                                aria-label="Puntos necesarios para descontar un boliviano"
-                                className="h-12 w-full rounded-xl border border-alquimia-border px-4 pr-20 text-base font-semibold text-alquimia-black outline-none transition focus:border-alquimia-gold"
-                            />
-                            <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-alquimia-gray">
-                                puntos
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                        <label className="block">
+                            <span className="text-xs font-medium uppercase tracking-wide text-alquimia-gray">
+                                Por cada
                             </span>
-                        </div>
-                    </label>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                        {redemptionPresets.map((preset) => (
-                            <button
-                                key={preset}
-                                type="button"
-                                onClick={() =>
-                                    updateRedemptionRate(String(preset))
-                                }
-                                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                                    parsedRedemptionRate === preset
-                                        ? "border-alquimia-black bg-alquimia-black text-alquimia-white"
-                                        : "border-alquimia-border text-alquimia-gray hover:border-alquimia-gold hover:text-alquimia-black"
-                                }`}
-                            >
-                                {formatDecimal(preset)} pts = Bs 1
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="mt-5 rounded-xl bg-alquimia-soft p-4">
-                        <div className="flex items-center gap-2 text-sm font-semibold text-alquimia-black">
-                            <RotateCcw className="h-4 w-4" />
-                            Simulador de canje
-                        </div>
-                        <div className="mt-3 flex items-center gap-3">
-                            <label className="min-w-0 flex-1">
-                                <span className="mb-1 block text-xs text-alquimia-gray">
-                                    Usa
+                            <div className="relative mt-2">
+                                <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="0.5"
+                                    step="0.5"
+                                    value={redemptionPoints}
+                                    onChange={(event) =>
+                                        updateValue(
+                                            setRedemptionPoints,
+                                            event.target.value,
+                                        )
+                                    }
+                                    aria-label="Puntos utilizados en el canje"
+                                    className="h-12 w-full rounded-xl border border-alquimia-border px-4 pr-20 text-base font-semibold text-alquimia-black outline-none transition focus:border-alquimia-gold"
+                                />
+                                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-alquimia-gray">
+                                    puntos
                                 </span>
-                                <div className="relative">
-                                    <input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={redemptionSimulator}
-                                        onChange={(event) =>
-                                            setRedemptionSimulator(event.target.value)
-                                        }
-                                        className="h-10 w-full rounded-lg border border-alquimia-border bg-alquimia-white px-3 pr-16 text-sm outline-none focus:border-alquimia-gold"
-                                    />
-                                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-alquimia-gray">
-                                        puntos
-                                    </span>
-                                </div>
-                            </label>
-                            <ArrowDownToLine className="mt-5 h-4 w-4 shrink-0 text-alquimia-gray" />
-                            <div className="min-w-0 flex-1">
-                                <span className="mb-1 block text-xs text-alquimia-gray">
-                                    Descuento
-                                </span>
-                                <div className="flex h-10 items-center rounded-lg border border-alquimia-border bg-alquimia-white px-3 text-sm font-semibold text-alquimia-black">
-                                    Bs {formatDecimal(discountAmount)}
-                                </div>
                             </div>
-                        </div>
+                        </label>
+
+                        <label className="block">
+                            <span className="text-xs font-medium uppercase tracking-wide text-alquimia-gray">
+                                Recibe un descuento de
+                            </span>
+                            <div className="relative mt-2">
+                                <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="0.5"
+                                    step="0.5"
+                                    value={redemptionAmount}
+                                    onChange={(event) =>
+                                        updateValue(
+                                            setRedemptionAmount,
+                                            event.target.value,
+                                        )
+                                    }
+                                    aria-label="Descuento del canje en bolivianos"
+                                    className="h-12 w-full rounded-xl border border-alquimia-border px-4 pr-12 text-base font-semibold text-alquimia-black outline-none transition focus:border-alquimia-gold"
+                                />
+                                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-sm text-alquimia-gray">
+                                    Bs
+                                </span>
+                            </div>
+                        </label>
                     </div>
+
+                    <p className="mt-4 rounded-xl bg-alquimia-soft px-4 py-3 text-sm leading-6 text-alquimia-gray">
+                        Los dos valores son configurables. Ejemplo: 100 puntos pueden equivaler a Bs 10 de descuento.
+                    </p>
                 </section>
             </div>
 

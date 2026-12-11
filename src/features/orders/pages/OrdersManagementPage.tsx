@@ -11,6 +11,7 @@ import { useNavigate } from "react-router"
 import { OrderDenyModal } from "../components/OrderDenyModal"
 import { OrderDetailModal } from "../components/OrderDetailModal"
 import { OrderMessageModal } from "../components/OrderMessageModal"
+import { OrderPaymentStatusModal } from "../components/OrderPaymentStatusModal"
 import {
     cancelOrder,
     getOrderById,
@@ -20,6 +21,7 @@ import {
 } from "../services/ordersService"
 import type {
     OrderRecord,
+    OrderPaymentStatus,
     OrderStatus,
     OrderStatusHistoryRecord,
 } from "../types/order.types"
@@ -119,6 +121,22 @@ const historyStatusClassName = {
     CANCELLED: "bg-red-100 text-red-700",
 }
 
+const paymentStatusLabel: Record<OrderPaymentStatus, string> = {
+    PENDING: "Pendiente",
+    PAID: "Pagado",
+    FAILED: "Fallido",
+    CANCELLED: "Cancelado",
+    REFUNDED: "Reembolsado",
+}
+
+const paymentStatusClassName: Record<OrderPaymentStatus, string> = {
+    PENDING: "bg-amber-100 text-amber-700",
+    PAID: "bg-emerald-100 text-emerald-700",
+    FAILED: "bg-red-100 text-red-700",
+    CANCELLED: "bg-zinc-100 text-zinc-700",
+    REFUNDED: "bg-blue-100 text-blue-700",
+}
+
 function getErrorMessage(error: unknown, fallback: string) {
     if (axios.isAxiosError(error)) {
         const data = error.response?.data as ApiErrorResponse | undefined
@@ -193,6 +211,8 @@ export function OrdersManagementPage() {
         OrderStatusHistoryRecord[]
     >([])
     const [orderToDeny, setOrderToDeny] = useState<OrderRecord | null>(null)
+    const [orderForPayment, setOrderForPayment] =
+        useState<OrderRecord | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [isRefreshing, setIsRefreshing] = useState(false)
     const [isDetailLoading, setIsDetailLoading] = useState(false)
@@ -341,6 +361,10 @@ export function OrdersManagementPage() {
         if (!updatingOrderId) setOrderToDeny(null)
     }, [updatingOrderId])
 
+    const closePaymentModal = useCallback(() => {
+        if (!updatingOrderId) setOrderForPayment(null)
+    }, [updatingOrderId])
+
     const loadOrderDetail = useCallback(async (orderId: string) => {
         const requestId = detailRequestRef.current + 1
         detailRequestRef.current = requestId
@@ -389,7 +413,6 @@ export function OrdersManagementPage() {
             if (order.status === "RECEIVED") {
                 response = await updateOrder(order.id, {
                     status: "ACCEPTED",
-                    paymentStatus: order.paymentStatus,
                     estimatedReadyAt: null,
                     internalNotes: "Pedido aceptado desde el CMS.",
                     cancellationReason: null,
@@ -398,7 +421,6 @@ export function OrdersManagementPage() {
             } else if (order.status === "ACCEPTED") {
                 response = await updateOrder(order.id, {
                     status: "IN_PREPARATION",
-                    paymentStatus: order.paymentStatus,
                     estimatedReadyAt: getEstimatedReadyAt(15),
                     internalNotes: "Preparación iniciada desde el CMS.",
                     cancellationReason: null,
@@ -407,7 +429,6 @@ export function OrdersManagementPage() {
             } else if (order.status === "IN_PREPARATION") {
                 response = await updateOrder(order.id, {
                     status: "READY_FOR_PICKUP",
-                    paymentStatus: order.paymentStatus,
                     estimatedReadyAt: order.estimatedReadyAt ?? null,
                     internalNotes: "Pedido listo para ser recogido o entregado.",
                     cancellationReason: null,
@@ -416,13 +437,11 @@ export function OrdersManagementPage() {
             } else {
                 response = await updateOrder(order.id, {
                     status: "COMPLETED",
-                    paymentStatus: "PAID",
                     estimatedReadyAt: null,
-                    internalNotes: "Pago validado y pedido entregado.",
+                    internalNotes: "Pedido entregado desde el CMS.",
                     cancellationReason: null,
                 })
-                successMessage =
-                    "El pedido fue entregado y el pago quedó registrado."
+                successMessage = "El pedido fue marcado como entregado."
             }
 
             replaceUpdatedOrder(order.status, response)
@@ -476,6 +495,50 @@ export function OrdersManagementPage() {
                 ),
             })
 
+            throw error
+        } finally {
+            setUpdatingOrderId(null)
+        }
+    }
+
+    async function handlePaymentStatusChange(
+        paymentStatus: OrderPaymentStatus,
+        internalNotes: string,
+    ) {
+        if (!orderForPayment || updatingOrderId) return
+
+        try {
+            setUpdatingOrderId(orderForPayment.id)
+            const response = await updateOrder(orderForPayment.id, {
+                paymentStatus,
+                internalNotes: internalNotes || null,
+            })
+
+            replaceUpdatedOrder(orderForPayment.status, response)
+            setOrderForPayment(null)
+
+            if (selectedOrder?.id === response.id) {
+                setSelectedOrder(response)
+                const historyResponse = await getOrderStatusHistory(response.id)
+                setSelectedHistory(historyResponse)
+            }
+
+            setMessageState({
+                isOpen: true,
+                type: "success",
+                title: "Pago actualizado",
+                message: "El estado del pago fue guardado correctamente.",
+            })
+        } catch (error) {
+            setMessageState({
+                isOpen: true,
+                type: "error",
+                title: "No se pudo actualizar",
+                message: getErrorMessage(
+                    error,
+                    "Ocurrió un problema al actualizar el estado del pago.",
+                ),
+            })
             throw error
         } finally {
             setUpdatingOrderId(null)
@@ -616,7 +679,7 @@ export function OrdersManagementPage() {
                                                     </div>
 
                                                     <div className="mt-3 divide-y divide-alquimia-border border-y border-alquimia-border">
-                                                        {order.items.map((item) => (
+                                                        {(order.items ?? []).map((item) => (
                                                             <div
                                                                 key={item.id}
                                                                 className="flex items-start justify-between gap-3 py-2 text-xs"
@@ -659,6 +722,22 @@ export function OrdersManagementPage() {
                                                             </p>
                                                         </div>
                                                     ) : null}
+
+                                                    <div className="mt-3 flex items-center justify-between gap-2">
+                                                        <span className="text-[11px] text-alquimia-gray">
+                                                            Estado del pago
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setOrderForPayment(order)
+                                                            }
+                                                            disabled={isUpdating}
+                                                            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition hover:opacity-80 disabled:opacity-50 ${paymentStatusClassName[order.paymentStatus]}`}
+                                                        >
+                                                            {paymentStatusLabel[order.paymentStatus]}
+                                                        </button>
+                                                    </div>
 
                                                     {order.status === "IN_PREPARATION" &&
                                                     order.estimatedReadyAt ? (
@@ -767,11 +846,15 @@ export function OrdersManagementPage() {
                                                         order.currencyCode,
                                                     )}
                                                 </p>
-                                                <p className="text-xs text-alquimia-gray">
-                                                    {order.paymentStatus === "PAID"
-                                                        ? "Pago registrado"
-                                                        : "Pago pendiente"}
-                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setOrderForPayment(order)
+                                                    }
+                                                    className={`mt-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition hover:opacity-80 ${paymentStatusClassName[order.paymentStatus]}`}
+                                                >
+                                                    {paymentStatusLabel[order.paymentStatus]}
+                                                </button>
                                             </div>
                                             <button
                                                 type="button"
@@ -803,6 +886,7 @@ export function OrdersManagementPage() {
                         ? () => void loadOrderDetail(selectedOrderId)
                         : undefined
                 }
+                onEditPayment={(order) => setOrderForPayment(order)}
                 onClose={closeDetail}
             />
 
@@ -811,6 +895,13 @@ export function OrdersManagementPage() {
                 order={orderToDeny}
                 onClose={closeDenyModal}
                 onConfirm={handleDeny}
+            />
+
+            <OrderPaymentStatusModal
+                isOpen={Boolean(orderForPayment)}
+                order={orderForPayment}
+                onClose={closePaymentModal}
+                onConfirm={handlePaymentStatusChange}
             />
 
             <OrderMessageModal

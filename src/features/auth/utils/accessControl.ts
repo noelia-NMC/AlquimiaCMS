@@ -97,6 +97,13 @@ const routePatterns: Array<{ pattern: string; item: NavigationItem }> = navigati
                     ]
                 }
 
+                if (item.to === "/the-alchemist") {
+                    return [
+                        { pattern: "/the-alchemist/*", item },
+                        { pattern: "/website/information/contact/*", item },
+                    ]
+                }
+
                 return [{ pattern: `${item.to}/*`, item }]
             }),
 )

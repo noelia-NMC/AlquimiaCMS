@@ -1,10 +1,11 @@
-import { Save, ShieldCheck, X } from "lucide-react"
-import type { RoleFormValues } from "../types/role.types"
+import { LockKeyhole, Save, ShieldCheck, X } from "lucide-react"
+import type { CmsRole, RoleFormValues } from "../types/role.types"
 
 interface RoleFormModalProps {
     isOpen: boolean
     mode: "create" | "edit"
     values: RoleFormValues
+    currentRole?: CmsRole | null
     isSubmitting: boolean
     errorMessage: string
     onChange: (values: RoleFormValues) => void
@@ -16,6 +17,7 @@ export function RoleFormModal({
     isOpen,
     mode,
     values,
+    currentRole,
     isSubmitting,
     errorMessage,
     onChange,
@@ -25,6 +27,8 @@ export function RoleFormModal({
     if (!isOpen) {
         return null
     }
+
+    const isSystemRole = Boolean(currentRole?.isSystem)
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-alquimia-black/45 px-4 py-6">
@@ -36,10 +40,10 @@ export function RoleFormModal({
                         </div>
                         <div>
                             <h2 className="text-xl font-bold text-alquimia-black">
-                                {mode === "create" ? "Crear rol" : "Editar rol"}
+                                {mode === "create" ? "Crear rol" : "Editar datos del rol"}
                             </h2>
                             <p className="mt-1 text-sm text-alquimia-muted">
-                                Define el nombre, código y descripción del rol.
+                                Define el nombre y la descripción del rol. El código se administra automáticamente.
                             </p>
                         </div>
                     </div>
@@ -62,15 +66,55 @@ export function RoleFormModal({
                         </div>
                     ) : null}
 
+                    {mode === "edit" ? (
+                        <div className="rounded-xl border border-alquimia-border bg-alquimia-soft px-4 py-3.5">
+                            <div className="flex items-start gap-3">
+                                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-alquimia-white text-alquimia-black">
+                                    {isSystemRole ? (
+                                        <LockKeyhole size={15} />
+                                    ) : (
+                                        <ShieldCheck size={15} />
+                                    )}
+                                </span>
+                                <div>
+                                    <p className="text-[13px] font-semibold text-alquimia-black">
+                                        Tipo: {isSystemRole ? "Rol del sistema" : "Rol personalizado"}
+                                    </p>
+                                    <p className="mt-1 text-[12px] leading-5 text-alquimia-muted">
+                                        {isSystemRole
+                                            ? "Este rol está protegido y no puede eliminarse."
+                                            : "Este rol puede editarse o eliminarse."}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    ) : null}
+
                     <label className="block">
                         <span className="mb-2 block text-sm font-bold text-alquimia-black">
                             Nombre del rol
                         </span>
                         <input
                             value={values.name}
-                            onChange={(event) =>
-                                onChange({ ...values, name: event.target.value })
-                            }
+                            onChange={(event) => {
+                                const name = event.target.value
+                                const generatedCode =
+                                    mode === "create"
+                                        ? name
+                                              .normalize("NFD")
+                                              .replace(/[\u0300-\u036f]/g, "")
+                                              .trim()
+                                              .toUpperCase()
+                                              .replace(/[^A-Z0-9]+/g, "_")
+                                              .replace(/^_+|_+$/g, "")
+                                        : values.code
+
+                                onChange({
+                                    ...values,
+                                    name,
+                                    code: generatedCode,
+                                })
+                            }}
                             placeholder="Ej. Encargado de pedidos"
                             maxLength={50}
                             className="h-11 w-full rounded-xl border border-alquimia-border bg-alquimia-white px-4 text-sm text-alquimia-black outline-none transition placeholder:text-alquimia-muted focus:border-alquimia-gold focus:ring-4 focus:ring-alquimia-gold/20"
@@ -83,18 +127,17 @@ export function RoleFormModal({
                         </span>
                         <input
                             value={values.code}
-                            onChange={(event) =>
-                                onChange({
-                                    ...values,
-                                    code: event.target.value
-                                        .toUpperCase()
-                                        .replace(/[^A-Z0-9_]/g, "_"),
-                                })
-                            }
-                            placeholder="ORDER_MANAGER"
+                            readOnly
+                            aria-readonly="true"
+                            placeholder="ENCARGADO_DE_PEDIDOS"
                             maxLength={50}
-                            className="h-11 w-full rounded-xl border border-alquimia-border bg-alquimia-white px-4 font-mono text-sm uppercase text-alquimia-black outline-none transition placeholder:text-alquimia-muted focus:border-alquimia-gold focus:ring-4 focus:ring-alquimia-gold/20"
+                            className="h-11 w-full cursor-not-allowed rounded-xl border border-alquimia-border bg-alquimia-soft px-4 font-mono text-sm uppercase text-alquimia-black outline-none"
                         />
+                        <span className="mt-2 block text-xs leading-5 text-alquimia-muted">
+                            {mode === "create"
+                                ? "El código se genera automáticamente a partir del nombre."
+                                : "El código del rol no puede modificarse."}
+                        </span>
                     </label>
 
                     <label className="block">

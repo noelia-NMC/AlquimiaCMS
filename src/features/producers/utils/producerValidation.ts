@@ -50,6 +50,60 @@ function validateImage(
     return null
 }
 
+function validateVideo(
+    video: ProducerImage | null,
+): ProducerValidationResult | null {
+    if (
+        video?.file &&
+        video.file.type !== "video/mp4" &&
+        video.file.type !== "video/webm"
+    ) {
+        return {
+            message: "El video de historia debe ser MP4 o WEBM.",
+        }
+    }
+
+    if (video?.file && video.file.size > 200 * 1024 * 1024) {
+        return {
+            message: "El video de historia no debe superar los 200 MB.",
+        }
+    }
+
+    return null
+}
+
+function validateOptionalNumber(
+    value: string,
+    label: string,
+    minimum: number,
+    maximum?: number,
+    integerOnly = false,
+): ProducerValidationResult | null {
+    if (!value.trim()) {
+        return null
+    }
+
+    const parsedValue = Number(value)
+
+    if (
+        !Number.isFinite(parsedValue) ||
+        (integerOnly && !Number.isInteger(parsedValue)) ||
+        parsedValue < minimum ||
+        (maximum !== undefined && parsedValue > maximum)
+    ) {
+        const range =
+            maximum === undefined
+                ? `mayor o igual a ${minimum}`
+                : `entre ${minimum} y ${maximum}`
+
+        return {
+            message: `${label} debe ser un número ${range}.`,
+        }
+    }
+
+    return null
+}
+
 export function validateProducerPayload(
     payload: ProducerPayload,
 ): ProducerValidationResult | null {
@@ -111,6 +165,40 @@ export function validateProducerPayload(
         }
     }
 
+    const altitudeError = validateOptionalNumber(
+        payload.altitudeMasl,
+        "La altura",
+        0,
+        undefined,
+        true,
+    )
+
+    if (altitudeError) {
+        return altitudeError
+    }
+
+    const latitudeError = validateOptionalNumber(
+        payload.latitude,
+        "La latitud",
+        -90,
+        90,
+    )
+
+    if (latitudeError) {
+        return latitudeError
+    }
+
+    const longitudeError = validateOptionalNumber(
+        payload.longitude,
+        "La longitud",
+        -180,
+        180,
+    )
+
+    if (longitudeError) {
+        return longitudeError
+    }
+
     const displayOrder = Number(payload.displayOrder)
 
     if (
@@ -132,10 +220,45 @@ export function validateProducerPayload(
         return mainImageError
     }
 
+    const profileImageError = validateImage(
+        payload.profileImage,
+        "La imagen de perfil",
+    )
+
+    if (profileImageError) {
+        return profileImageError
+    }
+
     const bannerImageError = validateImage(payload.bannerImage, "El banner")
 
     if (bannerImageError) {
         return bannerImageError
+    }
+
+    const farmImageError = validateImage(
+        payload.farmImage,
+        "La imagen de la finca",
+    )
+
+    if (farmImageError) {
+        return farmImageError
+    }
+
+    for (const galleryImage of payload.galleryImages) {
+        const galleryImageError = validateImage(
+            galleryImage,
+            "Cada imagen de la galería",
+        )
+
+        if (galleryImageError) {
+            return galleryImageError
+        }
+    }
+
+    const storyVideoError = validateVideo(payload.storyVideo)
+
+    if (storyVideoError) {
+        return storyVideoError
     }
 
     return null

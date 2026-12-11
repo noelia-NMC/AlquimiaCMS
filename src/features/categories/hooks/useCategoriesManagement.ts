@@ -303,7 +303,8 @@ export function useCategoriesManagement({
 
     const parentCategoryOptions = useMemo(() => {
         return categoryOptions.filter(
-            (category) => category.id !== selectedCategoryId,
+            (category) =>
+                category.id !== selectedCategoryId && !category.parentId,
         )
     }, [categoryOptions, selectedCategoryId])
 

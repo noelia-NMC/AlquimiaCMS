@@ -88,6 +88,22 @@ export interface ProductProducerOption {
   isPublished: boolean;
 }
 
+export interface ProductSectionSettings {
+  id?: string;
+  code: "PRODUCTS";
+  title: string;
+  description: string;
+  orderSection: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProductSectionSettingsPayload {
+  title: string;
+  description: string;
+  orderSection: number;
+}
+
 export interface ProductListParams {
   search?: string;
   status?: ProductStatus;

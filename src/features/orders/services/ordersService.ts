@@ -4,6 +4,7 @@ import type {
     LoyaltySettings,
     OrdersPageResponse,
     OrdersQuery,
+    OrderItem,
     OrderRecord,
     OrderStatusHistoryRecord,
     OrderUpdatePayload,
@@ -20,6 +21,39 @@ interface ApiResponse<T> {
     timestamp: string
 }
 
+function normalizeOrderItem(item: OrderItem): OrderItem {
+    return {
+        ...item,
+        selectedOptions: Array.isArray(item.selectedOptions)
+            ? item.selectedOptions
+            : [],
+    }
+}
+
+function normalizeOrder(order: OrderRecord): OrderRecord {
+    return {
+        ...order,
+        items: Array.isArray(order.items)
+            ? order.items.map(normalizeOrderItem)
+            : [],
+    }
+}
+
+function normalizeOrdersPage(page: OrdersPageResponse): OrdersPageResponse {
+    const items = Array.isArray(page?.items) ? page.items.map(normalizeOrder) : []
+
+    return {
+        ...page,
+        items,
+        page: page?.page ?? 0,
+        size: page?.size ?? items.length,
+        totalElements: page?.totalElements ?? items.length,
+        totalPages: page?.totalPages ?? (items.length > 0 ? 1 : 0),
+        first: page?.first ?? true,
+        last: page?.last ?? true,
+    }
+}
+
 export async function getOrders(params: OrdersQuery = {}) {
     const response = await apiClient.get<ApiResponse<OrdersPageResponse>>(
         "/api/v1/cms/orders",
@@ -34,7 +68,7 @@ export async function getOrders(params: OrdersQuery = {}) {
         },
     )
 
-    return response.data.data
+    return normalizeOrdersPage(response.data.data)
 }
 
 export async function getOrderById(orderId: string) {
@@ -42,7 +76,7 @@ export async function getOrderById(orderId: string) {
         `/api/v1/cms/orders/${orderId}`,
     )
 
-    return response.data.data
+    return normalizeOrder(response.data.data)
 }
 
 export async function getOrderStatusHistory(orderId: string) {
@@ -50,7 +84,7 @@ export async function getOrderStatusHistory(orderId: string) {
         ApiResponse<OrderStatusHistoryRecord[]>
     >(`/api/v1/cms/orders/${orderId}/status-history`)
 
-    return response.data.data
+    return Array.isArray(response.data.data) ? response.data.data : []
 }
 
 export async function updateOrder(
@@ -62,7 +96,7 @@ export async function updateOrder(
         payload,
     )
 
-    return response.data.data
+    return normalizeOrder(response.data.data)
 }
 
 export async function cancelOrder(

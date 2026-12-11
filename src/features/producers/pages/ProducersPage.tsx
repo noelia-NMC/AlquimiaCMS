@@ -8,6 +8,7 @@ export function ProducersPage() {
     if (producersManagement.viewMode === "detail") {
         return (
             <ProducerDetailView
+                producerId={producersManagement.selectedProducerId}
                 draft={producersManagement.draft}
                 language={producersManagement.language}
                 isCreating={producersManagement.isCreating}
@@ -16,6 +17,7 @@ export function ProducersPage() {
                 isLanguageOpen={producersManagement.isLanguageOpen}
                 error={producersManagement.formError}
                 notice={producersManagement.notice}
+                onNotice={producersManagement.setNotice}
                 onNoticeClose={() => producersManagement.setNotice(null)}
                 onBack={producersManagement.handleBack}
                 onDraftChange={producersManagement.handleDraftChange}
@@ -39,8 +41,13 @@ export function ProducersPage() {
                     producersManagement.setIsActionsOpen(false)
                 }}
                 onLanguageSelect={producersManagement.handleLanguageSelect}
-                onMainImageChange={producersManagement.handleMainImageChange}
-                onBannerImageChange={producersManagement.handleBannerImageChange}
+                onMediaChange={producersManagement.handleMediaChange}
+                onGalleryImagesAdd={
+                    producersManagement.handleGalleryImagesAdd
+                }
+                onGalleryImageRemove={
+                    producersManagement.handleGalleryImageRemove
+                }
             />
         )
     }
@@ -57,6 +64,7 @@ export function ProducersPage() {
             isLoading={producersManagement.isLoading}
             isSaving={producersManagement.isSaving}
             notice={producersManagement.notice}
+            onNotice={producersManagement.setNotice}
             onCloseNotice={() => producersManagement.setNotice(null)}
             onQueryChange={producersManagement.handleQueryChange}
             onFilterChange={producersManagement.handleFilterChange}
